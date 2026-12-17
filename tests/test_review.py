@@ -23,7 +23,7 @@ def test_follow_ups_need_the_owners_voice():
 
 
 @pytest.mark.parametrize("noise", [
-    "Vexo.", "Thank you very much.", "Thank you. Thank you.", "Okay.", "Yeah.", "Bye-bye.",
+    "Thank you very much.", "Thank you. Thank you.", "Okay.", "Yeah.", "Bye-bye.",
     "So...", "*coughs*",
 ])
 def test_noise_inventions_are_dropped(noise):

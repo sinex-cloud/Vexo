@@ -29,8 +29,16 @@ def test_other_speech_still_does_not_wake(text):
     assert wake.strip_wake(text) is None
 
 
-def test_the_name_alone_is_still_noise_but_a_command_with_it_is_not():
-    assert speech.clean("Vexo.") == "" and speech.clean("Vexo, scroll down.") == "Vexo, scroll down."
+def test_the_name_alone_is_kept_so_it_can_wake_vexo():
+    # Whisper can invent the name from noise, but only your voice gets past the voice check
+    assert speech.clean("Vexo.") == "Vexo." and speech.clean("vexo") == "vexo"
+    assert speech.clean("Vexo, workspace, scroll") == ""  # its repeated hotwords are still dropped
+
+
+def test_saying_just_vexo_wakes_it():
+    r = Rig()
+    r.hear("Vexo.")
+    assert r.daemon.is_open() and r.log == ["Listening"]
 
 
 # --- waiting for the rest of a long sentence -----------------------------------------
