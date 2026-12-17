@@ -63,7 +63,8 @@ set `popups = true` to get replies as desktop popups again.
 | "type ..." | types the rest of the sentence |
 | "volume up", "mute", "pause" | sound and media |
 | "stop listening", "start listening" | ignore commands, or listen again |
-| "stop" | stops what Claude is doing (no "Hey Vexo" needed then) |
+| "stop", "thank you", "that's all" | stops what Claude is doing and puts it to sleep (no "Hey Vexo" needed) |
+| "Hey Vexo, no, do it differently" | while Claude works, a new request replaces the old one; Claude is told what it was doing |
 | anything else | Claude does it |
 
 For 20 seconds after a command or an answer you can speak without "Vexo". The V goes dim

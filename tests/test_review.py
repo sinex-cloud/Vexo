@@ -49,8 +49,7 @@ def test_addressed_fast_commands_work_while_claude_is_busy():
     r = Rig(submit=jobs.append)
     r.hear("Hey Vexo, reply to Sam")
     r.hear("Hey Vexo, volume down")
-    r.hear("Hey Vexo, write an email")
-    assert r.ran == ["volume"] and len(jobs) == 1
+    assert r.ran == ["volume"] and len(jobs) == 1  # a fast command does not cancel Claude
 
 
 def test_timeout_covers_the_whole_request():

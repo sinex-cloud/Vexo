@@ -478,3 +478,39 @@ def test_the_wait_for_an_answer_is_shorter_than_the_normal_window():
     r2 = _Rig("done", handled=False, submit=lambda f: f())
     r2.hear("Hey Vexo, find the video")
     assert r2.daemon.open_until == r2.now + 20
+
+
+# --- steering: a new request while Claude works replaces the old one ----------------
+
+def test_a_new_request_while_working_replaces_the_old_one():
+    jobs = []
+    r = _Rig("Opened it", handled=False, submit=jobs.append)
+    r.hear("Hey Vexo, open the chess site")
+    r.hear("Hey Vexo, no, open the other one")
+    assert r.agent.log == ["<stop>"] and len(jobs) == 2  # the old process is killed
+    old, new = jobs
+    new()  # the new request answers
+    assert 'open the chess site' in r.agent.log[1] and 'open the other one' in r.agent.log[1]
+    assert r.notes == ["Opened it"] and r.daemon.mode() == "listening"
+    r.notes.clear()
+    old()  # the cancelled one finishes late: nothing shown, nothing changed
+    assert r.notes == [] and not r.daemon.busy
+
+
+def test_a_cancelled_request_finishing_late_does_not_end_the_new_one():
+    jobs = []
+    r = _Rig("done", handled=False, submit=jobs.append)
+    r.hear("Hey Vexo, open the chess site")
+    r.hear("Hey Vexo, open the other one")
+    jobs[0]()  # old finishes first
+    assert r.daemon.busy and r.daemon.mode() == "working"  # still working on the new one
+
+
+def test_stop_while_working_sleeps_at_once_and_the_late_answer_is_silent():
+    jobs = []
+    r = _Rig("done", handled=False, submit=jobs.append)
+    r.hear("Hey Vexo, open the chess site")
+    r.hear("stop")
+    assert r.daemon.mode() == "sleeping"
+    jobs.pop()()
+    assert r.notes == [] and r.daemon.mode() == "sleeping"

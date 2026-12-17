@@ -36,7 +36,9 @@ class Daemon:
         self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
         self.verbose = verbose  # show speech that was ignored for lack of the wake phrase
         self._ended_at = None  # when the sentence being handled stopped, for the timing log
-        self.muted = self.busy = self.pending = self.stopped = self.ignored = False
+        self.muted = self.busy = self.pending = False
+        self.gen = 0  # which request is current; an older one that finishes late is dropped
+        self.current = ""  # what Claude is working on
         self.open_until = float("-inf")  # until then no wake phrase is needed
         self.asked_at = float("-inf")
 
@@ -126,7 +128,8 @@ class Daemon:
             self.note("Listening")
 
     def _stop(self) -> None:
-        self.stopped = True
+        self.gen += 1
+        self.busy = False
         self._cancel_timer()
         self.pending = False
         self.open_until = float("-inf")
@@ -157,39 +160,42 @@ class Daemon:
             except Exception as e:  # a failed command must not end the service
                 self.notify(f"That failed: {e}")
                 return
-        if self.busy:
-            self.notify("Still working. Say stop to cancel.")
-            return
-        self.busy, self.stopped = True, False
+        asked = command
+        if self.busy:  # steering: drop the old request, but tell Claude what it was
+            asked = f'You were working on "{self.current}". The user interrupted and now says: {command}'
+            self.agent.stop()
+        self.gen += 1
+        gen, self.current, self.busy = self.gen, command, True
         self._publish()
         ended_at = self._ended_at
-        self.submit(lambda: self._ask(command, ended_at))
+        self.submit(lambda: self._ask(asked, ended_at, gen))
 
     def _log_delay(self, what: str, ended_at: float | None = None) -> None:
         ended_at = self._ended_at if ended_at is None else ended_at
         if ended_at is not None:
             print(f"vexo: {what} {self.clock() - ended_at:.1f}s after you stopped", file=sys.stderr)
 
-    def _ask(self, command: str, ended_at: float | None = None) -> None:
+    def _ask(self, command: str, ended_at: float | None, gen: int) -> None:
+        ignored = False
         try:
             started = self.clock()
             reply = self.agent.ask(command)
             since = "" if ended_at is None else f" ({self.clock() - ended_at:.1f}s since you stopped)"
             print(f"vexo: claude took {self.clock() - started:.1f}s{since}", file=sys.stderr)
-            if self.stopped:
+            if gen != self.gen:  # stopped or steered meanwhile
                 return
             if reply.strip(" .!").upper() == "IGNORE":  # chatter: say nothing, keep waiting
-                self.ignored = True
+                ignored = True
                 return
             self.pending = is_question(reply)
             self.asked_at = self.clock()
             self.notify(reply)
         except AgentError as e:
-            if not self.stopped:
+            if gen == self.gen:
                 self.notify(f"Claude is unavailable: {e}")
         finally:
-            if not self.stopped and not self.ignored:
-                self._keep_open(settings["ask_window"] if self.pending else None)
-            self.ignored = False
-            self.busy = False
-            self._publish()
+            if gen == self.gen:
+                if not ignored:
+                    self._keep_open(settings["ask_window"] if self.pending else None)
+                self.busy = False
+                self._publish()
