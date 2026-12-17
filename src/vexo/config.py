@@ -12,7 +12,8 @@ _DEFAULTS = {
     "silence": 0.3,  # seconds of quiet that end a sentence
     "continue_wait": 4.0,  # after a sentence that stops mid-way ("search for"), seconds to wait for the rest
     "hold": 1.0,  # after a sentence that is meant for Claude, seconds to wait in case you go on
-    "speech_model": "auto",  # small.en on a GPU, base.en on the CPU
+    "speech_model": "auto",  # small.en on a GPU or on battery, base.en on a CPU-only machine
+    "speech_device": "auto",  # auto: the GPU only when plugged in; or "cuda" or "cpu"
     "speaker_threshold": 0.4,  # voice check when waking: higher is stricter
     "follow_up_threshold": 0.3,  # voice check once awake; your voice already opened the window
     "claude_model": "sonnet",

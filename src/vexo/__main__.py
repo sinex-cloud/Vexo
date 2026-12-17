@@ -82,6 +82,33 @@ def sentence(mic, is_speech, wait_for_more=None):
     return Heard(pcm, text, spoken_at, ended_at)
 
 
+def mic_verdict(pcm) -> str:
+    """Is the microphone level right for speech? Aim for peaks between about -12 and -3 dB."""
+    import numpy as np
+
+    loud = np.abs(pcm.astype(np.int32))
+    peak = 20 * np.log10(max(int(loud.max()), 1) / 32768)
+    clipped = (loud >= 32700).mean() * 100
+    if clipped > 0.5 or peak > -3:
+        return f"too loud (peak {peak:.0f} dB, {clipped:.1f}% clipped): lower the volume"
+    if peak < -18:
+        return f"too quiet (peak {peak:.0f} dB): raise the volume"
+    return f"good (peak {peak:.0f} dB)"
+
+
+def mic() -> None:
+    """Say something for 5 seconds; it reports whether the level is right."""
+    import numpy as np
+
+    from vexo import audio
+
+    print("Say 'Hey Vexo, open the browser' a few times in your normal voice (5 seconds)...", flush=True)
+    mic = audio.frames()
+    pcm = np.concatenate([next(mic) for _ in range(int(5 * audio.RATE / audio.FRAME))])
+    mic.close()
+    print(mic_verdict(pcm))
+
+
 def run(record: bool = False) -> None:
     import numpy as np
 
@@ -118,6 +145,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
     sub.add_parser("once", help="listen for one sentence and run it")
     sub.add_parser("enroll", help="record your voice for the voice check")
+    sub.add_parser("mic", help="check the microphone level for 5 seconds")
     sub.add_parser("run", help="listen all the time (what the service runs)").add_argument(
         "--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
     args = p.parse_args(argv)
@@ -125,6 +153,8 @@ def main(argv: list[str] | None = None) -> None:
         say(" ".join(args.text))
     elif args.cmd == "once":
         once()
+    elif args.cmd == "mic":
+        mic()
     elif args.cmd == "enroll":
         from vexo import wake
 

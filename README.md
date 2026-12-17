@@ -18,6 +18,7 @@ The udev rule lets any program in the `input` group simulate input. Your user
 must be in that group.
 
     uv sync
+    uv run vexo mic         # check the microphone level first
     uv run vexo enroll      # record your voice (run again if it ignores you)
     uv run vexo run         # try it in a terminal, Ctrl+C to quit
 
@@ -65,7 +66,8 @@ run at once.
     wake = "hey vexo"
     window = 20.0            # seconds awake without the wake phrase
     silence = 0.3            # pause that ends a sentence
-    speech_model = "auto"    # small.en on a GPU, base.en on the CPU
+    speech_model = "auto"    # small.en on a GPU or on battery, base.en on a CPU-only machine
+    speech_device = "auto"   # the GPU only while plugged in ("cuda" or "cpu" to force)
     continue_wait = 4.0      # wait for the rest of a sentence that stops mid-way
     hold = 1.0               # wait for more after a sentence for Claude (0 = send at once)
     speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
@@ -87,4 +89,9 @@ text of any that were ignored, and how long Claude took.
 - The voice check covers every command except "stop", but a recording of you could
   pass it. Very short answers may match less well.
 - Speech to text runs on the CPU. For an NVIDIA GPU: `uv sync --extra gpu` (about
-  2 GB of libraries).
+  2 GB of libraries). The GPU is much faster (0.09 s a sentence against 0.9 s on one
+  laptop) but kept that laptop's GPU awake at about 27 W instead of 10 W, so it is
+  only used while plugged in.
+- The microphone's hardware gain is set by the volume: `wpctl set-volume
+  @DEFAULT_AUDIO_SOURCE@ 0.2`. Too high and speech clips and is misheard.
+  `vexo mic` shows whether it is right.

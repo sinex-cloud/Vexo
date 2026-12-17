@@ -311,3 +311,53 @@ def test_only_a_reply_that_ends_in_a_question_waits_for_an_answer(reply, asks):
     from vexo.daemon import is_question
 
     assert is_question(reply) is asks
+
+
+# --- the GPU keeps drawing power while it only waits ---------------------------------
+
+def _supply(root, name, kind, online):
+    d = root / name
+    d.mkdir()
+    (d / "type").write_text(kind + "\n")
+    if online is not None:
+        (d / "online").write_text(f"{online}\n")
+
+
+def test_on_battery_means_the_mains_adapter_is_not_online(tmp_path):
+    assert speech.on_battery(tmp_path) is False  # no information: assume plugged in
+    _supply(tmp_path, "BAT0", "Battery", None)
+    _supply(tmp_path, "AC", "Mains", 0)
+    assert speech.on_battery(tmp_path) is True
+    (tmp_path / "AC" / "online").write_text("1\n")
+    assert speech.on_battery(tmp_path) is False
+
+
+@pytest.mark.parametrize("device,battery,gpu", [
+    ("auto", False, True), ("auto", True, False), ("cuda", True, True), ("cpu", False, False),
+])
+def test_the_gpu_is_used_when_plugged_in(device, battery, gpu, monkeypatch):
+    monkeypatch.setitem(speech.settings, "speech_device", device)
+    monkeypatch.setattr(speech, "on_battery", lambda *a: battery)
+    assert speech.use_gpu() is gpu
+
+
+def test_the_accurate_model_also_runs_on_the_cpu_when_that_is_a_choice(monkeypatch):
+    monkeypatch.setitem(speech.settings, "speech_model", "auto")
+    assert speech.model_name("battery") == "small.en" and speech.model_name("cpu") == "base.en"
+
+
+# --- vexo mic: check the microphone level without guessing ---------------------------
+
+@pytest.mark.parametrize("samples,verdict", [
+    (np.full(16000, 32767, np.int16), "too loud"),
+    (np.full(16000, 24000, np.int16), "too loud"),  # -2.7 dB peak: no room left
+    (np.full(16000, 6000, np.int16), "good"),  # -15 dB
+    (np.full(16000, 800, np.int16), "too quiet"),  # -32 dB
+])
+def test_mic_verdict(samples, verdict):
+    assert app.mic_verdict(samples).startswith(verdict)
+
+
+def test_again_and_now_at_the_end_are_ignored():
+    assert fastlane.match("open the browser again") == fastlane.Action("open", "browser")
+    assert fastlane.match("scroll down again") == fastlane.Action("scroll", "down")

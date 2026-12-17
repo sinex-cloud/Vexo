@@ -58,10 +58,23 @@ def _transcribe(model, audio: np.ndarray) -> str:
 
 
 def model_name(device: str) -> str:
-    """"auto" picks the more accurate model only where it stays fast."""
+    """"auto" picks the more accurate model only where it stays fast.
+
+    device: "cuda", "battery" (the CPU by choice, on a fast machine) or "cpu" (no GPU at all)."""
     if settings["speech_model"] != "auto":
         return settings["speech_model"]
-    return "small.en" if device == "cuda" else "base.en"
+    return "base.en" if device == "cpu" else "small.en"
+
+
+def on_battery(root: Path = Path("/sys/class/power_supply")) -> bool:
+    """True when a mains adapter exists and none is plugged in."""
+    adapters = [p for p in root.glob("*") if (p / "type").exists() and (p / "type").read_text().strip() == "Mains"]
+    return bool(adapters) and not any((p / "online").read_text().strip() == "1" for p in adapters)
+
+
+def use_gpu() -> bool:
+    """The GPU speeds up speech but draws about 20 W more while it waits, so "auto" only uses it plugged in."""
+    return settings["speech_device"] == "cuda" or (settings["speech_device"] == "auto" and not on_battery())
 
 
 def _preload_gpu_libraries() -> None:
@@ -78,18 +91,25 @@ def _preload_gpu_libraries() -> None:
 
 
 def load():
-    """The GPU if it works, else the CPU."""
+    """The GPU if allowed and working, else the CPU."""
     global _model
     if _model is None:
         from faster_whisper import WhisperModel
 
-        try:
-            _preload_gpu_libraries()
-            model = WhisperModel(model_name("cuda"), device="cuda", compute_type="float16")
-            _transcribe(model, np.zeros(16000, np.float32))  # missing libraries only show here
-        except Exception as e:
-            print(f"vexo: GPU unavailable, using the CPU ({e})", file=sys.stderr)
-            model = WhisperModel(model_name("cpu"), device="cpu", compute_type="int8")
+        model = None
+        if use_gpu():
+            try:
+                _preload_gpu_libraries()
+                model = WhisperModel(model_name("cuda"), device="cuda", compute_type="float16")
+                _transcribe(model, np.zeros(16000, np.float32))  # missing libraries only show here
+            except Exception as e:
+                print(f"vexo: GPU unavailable, using the CPU ({e})", file=sys.stderr)
+                model = None
+        if model is None:
+            chosen = settings["speech_device"] == "auto" and on_battery()
+            if chosen:
+                print("vexo: on battery, speech runs on the CPU (slower, saves power)", file=sys.stderr)
+            model = WhisperModel(model_name("battery" if chosen else "cpu"), device="cpu", compute_type="int8")
         _model = model
     return _model
 

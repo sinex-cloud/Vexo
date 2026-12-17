@@ -85,7 +85,7 @@ def match(text: str) -> Action | None:
     if typed:  # keep the dictated text exactly as heard
         return Action("type", typed[1].strip())
     said = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
-    said = re.sub(r"(?: (?:please|as well|too|also))+$", "", said)
+    said = re.sub(r"(?: (?:please|as well|too|also|again))+$", "", said)
     for pattern, name in _PATTERNS:
         m = re.fullmatch(pattern, said)
         if not m:
