@@ -183,3 +183,18 @@ def test_level_is_shown_next_to_the_voice_score(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(wake, "embed", lambda _: np.array([1.0, 0.0]))
     wake.is_owner(np.full(16000, 3277, np.int16))  # 10% of full scale = -20 dBFS
     assert "-20 dB" in capsys.readouterr().err
+
+
+# --- "workspace" misheard as something that sounds like it ---------------------------
+
+@pytest.mark.parametrize("said,n", [
+    ("Go back to our station 2.", "2"), ("go to oxidation 1", "1"), ("our station three", "3"),
+    ("switch to walk station 4", "4"),
+])
+def test_misheard_workspace_before_a_number(said, n):
+    assert fastlane.match(said) == fastlane.Action("workspace", n)
+
+
+@pytest.mark.parametrize("said", ["go to page 3", "go to chapter 2", "oxidation 1", "volume 5", "go to vocation"])
+def test_other_things_with_a_number_are_not_workspaces(said):
+    assert fastlane.match(said) is None

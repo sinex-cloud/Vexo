@@ -2,6 +2,7 @@
 
 import re
 from dataclasses import dataclass
+from difflib import SequenceMatcher
 
 from vexo import desktop
 
@@ -107,6 +108,18 @@ def match(text: str) -> Action | None:
             if arg is None:
                 return None
         return Action(name, arg)
+    return _misheard_workspace(said)
+
+
+def _misheard_workspace(said: str) -> Action | None:
+    """"go back to our station 2": a word that sounds like workspace, then a number."""
+    m = re.fullmatch(rf"((?:go|switch)(?: back)?(?: to)? )?(\w+(?: \w+)?) {_NUM}", said)
+    if not m:
+        return None
+    noun = m[2].replace(" ", "")
+    close = max(SequenceMatcher(None, noun, word).ratio() for word in ("workspace", "workstation"))
+    if close >= (0.59 if m[1] else 0.75):  # "go to" says more than a bare number does
+        return Action("workspace", _NUMBERS.get(m[3], m[3]))
     return None
 
 
