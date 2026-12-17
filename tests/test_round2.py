@@ -1,5 +1,7 @@
 """Second real session: long sentences, waking again and again, slow closing."""
 
+import types
+
 import numpy as np
 import pytest
 
@@ -49,7 +51,7 @@ def test_a_complete_sentence_for_claude_waits_a_moment_for_more(monkeypatch):
     waits = []
     monkeypatch.setattr(audio, "record_utterance", lambda *a, wait=0, **k: waits.append(wait) or next(pieces))
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "find the video" if len(pcm) == 100 else "find the video of Sam")
-    _, text, _ = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
+    _, text, *_ = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
     assert text == "find the video of Sam" and waits == [float("inf"), 1.0, 1.0]
 
 
@@ -209,3 +211,36 @@ def test_clipping_is_called_out_in_the_log(tmp_path, monkeypatch, capsys):
     assert "too loud" in capsys.readouterr().err
     wake.is_owner(np.full(16000, 3000, np.int16))
     assert "too loud" not in capsys.readouterr().err
+
+
+# --- how long after you stopped talking does it act? ---------------------------------
+
+def test_the_end_of_speech_is_taken_before_the_wait_for_more(monkeypatch):
+    now = [10.0]
+    monkeypatch.setattr(app, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    pieces = iter([np.zeros(16000, np.int16), None])
+
+    def record(*a, wait=0, **k):
+        piece = next(pieces)
+        now[0] += 1.0 if piece is None else 0  # the 1 s of waiting for more
+        return piece
+
+    monkeypatch.setattr(audio, "record_utterance", record)
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: "find the video")
+    heard = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
+    assert heard.ended_at == 10.0 and now[0] == 11.0
+
+
+def test_fast_command_logs_time_since_you_stopped(capsys):
+    r = Rig()
+    r.now = 5.0
+    r.daemon.hear("Hey Vexo, close this", lambda follow_up=False: True, 3.0, ended_at=3.5)
+    assert "1.5s after you stopped" in capsys.readouterr().err
+
+
+def test_claude_reply_logs_time_since_you_stopped(capsys):
+    r = Rig(handled=False)
+    r.agent.ask = lambda text: setattr(r, "now", r.now + 3.2) or "done"
+    r.now = 10.0
+    r.daemon.hear("Hey Vexo, find the video", lambda follow_up=False: True, 8.0, ended_at=8.5)
+    assert "4.7s since you stopped" in capsys.readouterr().err

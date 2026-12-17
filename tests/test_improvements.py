@@ -61,7 +61,7 @@ def _listen(monkeypatch, parts):
 
 def test_a_cut_sentence_is_joined_with_what_follows(monkeypatch):
     waits = _listen(monkeypatch, [(100, "Search for"), (50, "Search for kandle charts")])
-    pcm, text, _ = app.sentence(iter(()), None)
+    pcm, text, *_ = app.sentence(iter(()), None)
     assert text == "Search for kandle charts" and len(pcm) == 150
     assert waits == [float("inf"), app.settings["continue_wait"]]  # waits for more only after an unfinished sentence
 
@@ -79,7 +79,7 @@ def test_a_finished_sentence_does_not_wait(monkeypatch):
 def test_joining_stops_after_a_few_pieces(monkeypatch):
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "and")
     monkeypatch.setattr(audio, "record_utterance", lambda *a, **k: np.zeros(10, np.int16))
-    pcm, _, _ = app.sentence(iter(()), None)
+    pcm, *_ = app.sentence(iter(()), None)
     assert len(pcm) == 60  # first piece plus five more
 
 
@@ -174,7 +174,7 @@ def test_spoken_at_is_when_the_first_piece_was_heard(monkeypatch):
 
     monkeypatch.setattr(audio, "record_utterance", record)
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "search for" if len(pcm) == 16000 else "search for cats")
-    _, text, spoken_at = app.sentence(iter(()), None)
+    _, text, spoken_at, _ = app.sentence(iter(()), None)
     assert text == "search for cats" and spoken_at == 104.0  # 1 s of speech ending when the first piece was recorded, not later
 
 

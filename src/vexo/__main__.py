@@ -1,6 +1,7 @@
 import argparse
 import sys
 import time
+from typing import NamedTuple
 
 from vexo import fastlane
 from vexo.config import DATA_DIR, settings
@@ -35,6 +36,13 @@ def once() -> None:
         say(text)
 
 
+class Heard(NamedTuple):
+    pcm: object  # the audio, None if the microphone ended
+    text: str
+    spoken_at: float  # when it started
+    ended_at: float  # when you stopped, before any waiting for more
+
+
 def patience(text: str, awake: bool) -> float:
     """Seconds to wait for you to go on, after this sentence. 0 when it is plainly complete."""
     from vexo import speech, wake
@@ -48,7 +56,7 @@ def patience(text: str, awake: bool) -> float:
 
 
 def sentence(mic, is_speech, wait_for_more=None):
-    """The next spoken sentence as (audio, text, when it was spoken).
+    """The next spoken sentence.
 
     If you pause in the middle, wait_for_more(text) says how many seconds to wait for the rest."""
     import numpy as np
@@ -58,8 +66,9 @@ def sentence(mic, is_speech, wait_for_more=None):
     wait_for_more = wait_for_more or (lambda text: settings["continue_wait"] if speech.unfinished(text) else 0)
     pcm = audio.record_utterance(mic, is_speech, wait=float("inf"), silence=settings["silence"])
     if pcm is None:
-        return None, "", 0.0
-    spoken_at = time.monotonic() - len(pcm) / audio.RATE
+        return Heard(None, "", 0.0, 0.0)
+    ended_at = time.monotonic()
+    spoken_at = ended_at - len(pcm) / audio.RATE
     text = speech.transcribe(pcm)
     for _ in range(5):
         if not (wait := wait_for_more(text)):
@@ -69,7 +78,7 @@ def sentence(mic, is_speech, wait_for_more=None):
             break
         pcm = np.concatenate([pcm, more])
         text = speech.transcribe(pcm)
-    return pcm, text, spoken_at
+    return Heard(pcm, text, spoken_at, ended_at)
 
 
 def run(record: bool = False) -> None:
@@ -93,13 +102,13 @@ def run(record: bool = False) -> None:
     daemon.notify("Ready")
     mic = audio.frames()
     while True:
-        pcm, text, spoken_at = sentence(mic, is_speech, lambda text: patience(text, daemon.is_open()))
+        pcm, text, spoken_at, ended_at = sentence(mic, is_speech, lambda text: patience(text, daemon.is_open()))
         if pcm is None:
             sys.exit("vexo: the microphone stream ended")
         if record:
             audio.save(pcm, text, RECORDINGS)
         if text:
-            daemon.hear(text, lambda follow_up=False: wake.is_owner(pcm, follow_up, text), spoken_at)
+            daemon.hear(text, lambda follow_up=False: wake.is_owner(pcm, follow_up, text), spoken_at, ended_at)
 
 
 def main(argv: list[str] | None = None) -> None:

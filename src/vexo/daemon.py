@@ -23,6 +23,7 @@ class Daemon:
                  submit=_in_background, clock=time.monotonic, timer=threading.Timer):
         self.agent, self.execute, self.notify = agent, execute, notify
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
+        self._ended_at = None  # when the sentence being handled stopped, for the timing log
         self.muted = self.busy = self.pending = self.stopped = False
         self.open_until = float("-inf")  # until then no wake phrase is needed
         self.asked_at = float("-inf")
@@ -47,7 +48,9 @@ class Daemon:
     def is_open(self) -> bool:
         return self.clock() <= self.open_until
 
-    def hear(self, text: str, owner: Callable[[bool], bool], spoken_at: float | None = None) -> None:
+    def hear(self, text: str, owner: Callable[[bool], bool], spoken_at: float | None = None,
+             ended_at: float | None = None) -> None:
+        self._ended_at = ended_at
         spoken_at = self.clock() if spoken_at is None else spoken_at
         command = strip_wake(text)
         # once awake his voice already opened the window; a yes to a question gets the strict check
@@ -102,6 +105,7 @@ class Daemon:
         if action:
             try:
                 if self.execute(action):
+                    self._log_delay("done")
                     return
             except Exception as e:  # a failed command must not end the service
                 self.notify(f"That failed: {e}")
@@ -110,13 +114,20 @@ class Daemon:
             self.notify("Still working. Say stop to cancel.")
             return
         self.busy, self.stopped = True, False
-        self.submit(lambda: self._ask(command))
+        ended_at = self._ended_at
+        self.submit(lambda: self._ask(command, ended_at))
 
-    def _ask(self, command: str) -> None:
+    def _log_delay(self, what: str, ended_at: float | None = None) -> None:
+        ended_at = self._ended_at if ended_at is None else ended_at
+        if ended_at is not None:
+            print(f"vexo: {what} {self.clock() - ended_at:.1f}s after you stopped", file=sys.stderr)
+
+    def _ask(self, command: str, ended_at: float | None = None) -> None:
         try:
             started = self.clock()
             reply = self.agent.ask(command)
-            print(f"vexo: claude took {self.clock() - started:.1f}s", file=sys.stderr)
+            since = "" if ended_at is None else f" ({self.clock() - ended_at:.1f}s since you stopped)"
+            print(f"vexo: claude took {self.clock() - started:.1f}s{since}", file=sys.stderr)
             if self.stopped:
                 return
             self.pending = "?" in reply
