@@ -16,6 +16,7 @@ _DEFAULTS = {
     "speech_device": "auto",  # auto: the GPU only when plugged in; or "cuda" or "cpu"
     "speaker_threshold": 0.4,  # voice check when waking: higher is stricter
     "follow_up_threshold": 0.3,  # voice check once awake; your voice already opened the window
+    "show_heard": False,  # a popup with what it heard, for every command (the bar shows its state)
     "claude_model": "sonnet",
 }
 

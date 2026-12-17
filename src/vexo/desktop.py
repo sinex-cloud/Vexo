@@ -5,10 +5,12 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from vexo.apps import App, launch_app, list_apps, match_app
 from vexo.config import settings
 
+ICON = Path(__file__).parent / "assets" / "vexo.svg"
 _BUTTONS = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}
 _MODIFIERS = {"ctrl": "ctrl", "shift": "shift", "alt": "alt", "super": "logo", "logo": "logo"}
 # Which command names the default app for each spoken kind.
@@ -127,13 +129,19 @@ def media_pause() -> None:
     press("XF86AudioPlay")
 
 
+def note(message: str) -> None:
+    """Show a line in a terminal, but not as a popup: for what the bar already shows."""
+    if sys.stderr.isatty():
+        print(f"vexo: {message}", file=sys.stderr)
+
+
 def notify(message: str) -> None:
     # a question stays visible for as long as it can be answered
     ms = int(settings["window"] * 1000) if "?" in message else 2500
     if sys.stderr.isatty():  # show it in a terminal, but keep speech out of the service log
         print(f"vexo: {message}", file=sys.stderr)
     try:
-        _run(["notify-send", "-a", "Vexo", "-t", str(ms),
+        _run(["notify-send", "-a", "Vexo", "-i", str(ICON), "-t", str(ms),
               "-h", "string:x-canonical-private-synchronous:vexo", "--", "Vexo", message])
     except (OSError, subprocess.SubprocessError) as e:
         print(f"vexo: {message} (popup failed: {e})")

@@ -34,8 +34,9 @@ class FakeTimer:
 class Rig:
     def __init__(self, reply="done", handled=True, submit=lambda f: f()):
         self.agent, self.notes, self.ran, self.now, self.timers = Agent(reply), [], [], 0.0, []
+        self.log = []  # lines for the terminal, not popups
         self.daemon = Daemon(self.agent, execute=lambda a: self.ran.append(a.name) or handled,
-                             notify=self.notes.append, submit=submit, clock=lambda: self.now,
+                             notify=self.notes.append, note=self.log.append, submit=submit, clock=lambda: self.now,
                              timer=lambda s, f: self.timers.append(FakeTimer(s, f)) or self.timers[-1])
 
     def hear(self, text, owner=True):

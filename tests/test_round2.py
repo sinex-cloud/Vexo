@@ -61,10 +61,10 @@ def test_it_says_when_it_goes_to_sleep():
     r = Rig()
     r.hear("Hey Vexo, close this")
     timer = r.timers[-1]
-    assert timer.seconds == app.settings["window"] and not r.notes[-1].startswith("Sleeping")
+    assert timer.seconds == app.settings["window"] and not any(n.startswith("Sleeping") for n in r.log)
     r.now = timer.seconds + 1
     timer.action()
-    assert r.notes[-1].startswith("Sleeping")
+    assert r.log[-1].startswith("Sleeping")
 
 
 def test_it_does_not_say_sleeping_while_still_awake_or_working():
@@ -73,12 +73,12 @@ def test_it_does_not_say_sleeping_while_still_awake_or_working():
     r.hear("Hey Vexo, reply to Sam")  # Claude is working
     r.now = 100
     r.timers[-1].action()
-    assert not any(n.startswith("Sleeping") for n in r.notes)
+    assert not any(n.startswith("Sleeping") for n in r.log)
     jobs.pop()()  # Claude answers: awake again, old timer replaced
     assert r.timers[-2].cancelled
     r.now = 105
     r.timers[-1].action()  # not yet over
-    assert not any(n.startswith("Sleeping") for n in r.notes)
+    assert not any(n.startswith("Sleeping") for n in r.log)
 
 
 def test_stop_cancels_the_sleep_message():
@@ -361,3 +361,34 @@ def test_mic_verdict(samples, verdict):
 def test_again_and_now_at_the_end_are_ignored():
     assert fastlane.match("open the browser again") == fastlane.Action("open", "browser")
     assert fastlane.match("scroll down again") == fastlane.Action("scroll", "down")
+
+
+# --- popups only for what matters -----------------------------------------------------
+
+def test_heard_commands_and_state_changes_are_not_popups():
+    r = Rig()
+    r.hear("Hey Vexo")  # Listening
+    r.hear("close this")
+    r.hear("Hey Vexo, stop listening")
+    assert r.notes == [] and "close this" in r.log and "Not listening" in r.log
+
+
+def test_replies_and_errors_are_popups():
+    r = Rig("Closed the tab.", handled=False)
+    r.hear("Hey Vexo, close that thing")
+    assert r.notes == ["Closed the tab."]
+
+
+def test_heard_text_can_be_a_popup_when_asked_for(monkeypatch):
+    monkeypatch.setitem(app.settings, "show_heard", True)
+    r = Rig()
+    r.hear("Hey Vexo, close this")
+    assert r.notes == ["close this"]
+
+
+def test_popups_carry_the_logo(monkeypatch):
+    calls = []
+    monkeypatch.setattr(desktop, "_run", lambda argv, **kw: calls.append(argv))
+    desktop.notify("hi")
+    icon = calls[0][calls[0].index("-i") + 1]
+    assert icon.endswith("vexo.svg") and desktop.ICON.exists()

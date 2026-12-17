@@ -26,9 +26,11 @@ def _in_background(job: Callable[[], None]) -> None:
 
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
-                 submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False):
+                 submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False, publish=None, note=desktop.note):
         self.agent, self.execute, self.notify = agent, execute, notify
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
+        self.note = note  # a line for the terminal log; popups are for replies, questions and errors
+        self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
         self.verbose = verbose  # show speech that was ignored for lack of the wake phrase
         self._ended_at = None  # when the sentence being handled stopped, for the timing log
         self.muted = self.busy = self.pending = self.stopped = False
@@ -50,13 +52,35 @@ class Daemon:
     def _sleep(self) -> None:
         """Tell the user when it stops listening without the wake word."""
         if not (self.busy or self.muted) and self.clock() >= self.open_until:
-            self.notify('Sleeping. Say "Vexo" to wake me.')
+            self.note('Sleeping. Say "Vexo" to wake me.')
+        self._publish()
 
     def is_open(self) -> bool:
         return self.clock() <= self.open_until
 
+    def mode(self) -> str:
+        if self.muted:
+            return "muted"
+        if self.busy:
+            return "working"
+        if self.is_open():
+            return "asking" if self.pending else "listening"
+        return "sleeping"
+
+    def _publish(self) -> None:
+        if self.publish:
+            mode = self.mode()
+            self.publish(mode, max(0.0, self.open_until - self.clock()) if mode in ("listening", "asking") else 0.0)
+
     def hear(self, text: str, owner: Callable[[bool], bool], spoken_at: float | None = None,
              ended_at: float | None = None) -> None:
+        try:
+            self._hear(text, owner, spoken_at, ended_at)
+        finally:
+            self._publish()
+
+    def _hear(self, text: str, owner: Callable[[bool], bool], spoken_at: float | None,
+              ended_at: float | None) -> None:
         self._ended_at = ended_at
         spoken_at = self.clock() if spoken_at is None else spoken_at
         command = strip_wake(text)
@@ -87,7 +111,7 @@ class Daemon:
             self._handle(command)
         else:
             self._keep_open()
-            self.notify("Listening")
+            self.note("Listening")
 
     def _stop(self) -> None:
         self.stopped = True
@@ -95,7 +119,7 @@ class Daemon:
         self.pending = False
         self.open_until = float("-inf")
         self.agent.stop()
-        self.notify("Stopped")
+        self.note("Stopped")
 
     def _handle(self, command: str) -> None:
         action = fastlane.match(command)
@@ -108,9 +132,11 @@ class Daemon:
             return
         if name in ("mute", "unmute"):
             self.muted = name == "mute"
-            self.notify("Not listening" if self.muted else "Listening")
+            self.note("Not listening" if self.muted else "Listening")
             return
-        self.notify(command)
+        self.note(command)
+        if settings["show_heard"]:
+            self.notify(command)
         if action:
             try:
                 if self.execute(action):
@@ -123,6 +149,7 @@ class Daemon:
             self.notify("Still working. Say stop to cancel.")
             return
         self.busy, self.stopped = True, False
+        self._publish()
         ended_at = self._ended_at
         self.submit(lambda: self._ask(command, ended_at))
 
@@ -149,3 +176,4 @@ class Daemon:
             if not self.stopped:
                 self._keep_open()
             self.busy = False
+            self._publish()

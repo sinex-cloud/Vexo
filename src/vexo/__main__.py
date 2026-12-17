@@ -110,16 +110,29 @@ def mic() -> None:
 
 
 def run(record: bool = False) -> None:
+    import signal
+
+    from vexo import status
+
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # systemd stop: still clean up the bar
+    status.publish("starting")
+    try:
+        _listen(record)
+    finally:
+        status.clear()
+
+
+def _listen(record: bool) -> None:
     import numpy as np
 
-    from vexo import audio, speech, wake
+    from vexo import audio, speech, status, wake
     from vexo.agent import Claude
     from vexo.daemon import Daemon
 
     speech.load()
     is_speech = audio.speech_detector()
     agent = Claude()
-    daemon = Daemon(agent, verbose=record)
+    daemon = Daemon(agent, verbose=record, publish=status.publish)
     agent.warm_up(daemon.notify)  # so the first request does not wait for it
     if wake.VOICE_FILE.exists():
         wake.embed(np.zeros(16000, np.int16))  # load now, not on first use
@@ -128,6 +141,7 @@ def run(record: bool = False) -> None:
     if record:
         print(f"vexo: saving every sentence in {RECORDINGS} (delete it when done)", file=sys.stderr)
     daemon.notify("Ready")
+    status.publish("sleeping")
     mic = audio.frames()
     while True:
         pcm, text, spoken_at, ended_at = sentence(mic, is_speech, lambda text: patience(text, daemon.is_open()))

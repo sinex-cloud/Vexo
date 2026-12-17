@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "sinex-cloud.vexo",
+  "name": "Vexo",
+  "version": "1.0.0",
+  "author": "sinex-cloud",
+  "description": "Shows whether the Vexo voice assistant is listening",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Vexo",
+    "description": "Shows whether the Vexo voice assistant is listening",
+    "category": "Audio",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

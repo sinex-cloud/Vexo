@@ -1,3 +1,5 @@
+<p align="center"><img src="src/vexo/assets/vexo.svg" width="72" alt=""></p>
+
 # Vexo
 
 Voice control for an Omarchy (Hyprland) laptop. Say "Hey Vexo" or just "Vexo", then a command.
@@ -27,6 +29,19 @@ To start it at login:
     systemctl --user enable --now "$PWD/vexo.service"
 
 The service expects this folder at `~/Projects/vexo-assistant`.
+
+## The bar widget
+
+A status icon for the Omarchy bar: dim when asleep, bright while listening (hover
+for the seconds left), an hourglass while Claude works, a red question mark when it
+waits for your answer, crossed out when muted. It hides itself when Vexo is not running.
+
+    ln -s "$PWD/bar-plugin" ~/.config/omarchy/plugins/sinex-cloud.vexo
+    omarchy plugin enable sinex-cloud.vexo
+    omarchy bar put sinex-cloud.vexo
+
+Popups are only for Claude's replies, its questions and errors. For a popup with
+what it heard after every command, set `show_heard = true`.
 
 ## Commands
 
@@ -72,6 +87,7 @@ run at once.
     hold = 1.0               # wait for more after a sentence for Claude (0 = send at once)
     speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
     follow_up_threshold = 0.3  # voice check while awake
+    show_heard = false       # a popup with what it heard after every command
     claude_model = "sonnet"
 
 `journalctl --user -u vexo -f` shows the voice match score of each sentence, the
