@@ -71,7 +71,8 @@ def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
     score = float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
     ok = score >= settings["follow_up_threshold" if follow_up else "speaker_threshold"]
     shown = "" if ok else f" (ignored) {heard!r}"
-    print(f"vexo: voice match {score:.2f}{shown}", file=sys.stderr)
+    peak = max(int(np.abs(pcm.astype(np.int32)).max()), 1)
+    print(f"vexo: voice match {score:.2f}, level {20 * np.log10(peak / 32768):.0f} dB{shown}", file=sys.stderr)
     return ok
 
 

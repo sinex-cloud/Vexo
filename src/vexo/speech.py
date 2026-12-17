@@ -94,5 +94,14 @@ def load():
     return _model
 
 
+def prepare(pcm: np.ndarray) -> np.ndarray:
+    """Float audio, brought up to a good level: Whisper hears quiet speech badly.
+
+    Nothing is changed below -46 dBFS, so a silent room is not turned into loud hiss."""
+    audio = pcm.astype(np.float32) / 32768
+    peak = float(np.abs(audio).max()) if len(audio) else 0.0
+    return audio * (0.9 / peak) if 0.005 <= peak < 0.5 else audio
+
+
 def transcribe(pcm: np.ndarray) -> str:
-    return clean(_transcribe(load(), pcm.astype(np.float32) / 32768))
+    return clean(_transcribe(load(), prepare(pcm)))

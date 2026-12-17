@@ -160,3 +160,26 @@ def test_search_only_in_a_browser(window, done, monkeypatch):
     monkeypatch.setattr(desktop, "search", lambda text, new_tab=False: ran.append((text, new_tab)))
     assert fastlane.execute(fastlane.Action("search_tab", "cats")) is done
     assert ran == ([("cats", True)] if done else [])
+
+
+# --- quiet microphone ----------------------------------------------------------------
+
+def test_quiet_speech_is_brought_up_before_whisper_hears_it():
+    quiet = np.full(16000, 300, np.int16)  # peak about -40 dBFS
+    x = speech.prepare(quiet)
+    assert x.dtype == np.float32 and 0.85 < np.abs(x).max() <= 0.9001
+
+
+def test_loud_speech_is_not_changed_and_silence_is_not_blown_up():
+    loud = np.full(16000, 20000, np.int16)
+    assert np.allclose(speech.prepare(loud), loud / 32768)
+    hiss = np.full(16000, 3, np.int16)  # nothing said: do not amplify the noise floor to full scale
+    assert np.abs(speech.prepare(hiss)).max() < 0.05
+
+
+def test_level_is_shown_next_to_the_voice_score(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([1.0, 0.0]))
+    wake.is_owner(np.full(16000, 3277, np.int16))  # 10% of full scale = -20 dBFS
+    assert "-20 dB" in capsys.readouterr().err
