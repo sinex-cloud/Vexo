@@ -26,6 +26,8 @@ Item {
   readonly property bool awake: mode === "listening" || mode === "asking"
   readonly property bool textShown: text !== "" && now < textUntil
   readonly property bool animating: mode !== "off" && (awake || mode === "working" || mode === "starting" || textShown)
+  // Asleep it vanishes; waking, a reply or an error brings it back.
+  readonly property bool wanted: mode !== "off" && (mode !== "sleeping" || textShown)
   readonly property real remaining: Math.max(0, until - now)
 
   readonly property int bars: 7
@@ -110,7 +112,7 @@ Item {
   }
 
   PanelWindow {
-    visible: root.mode !== "off"
+    visible: root.mode !== "off" && (root.wanted || pill.opacity > 0)
     anchors.top: true
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0  // sit below the bar, never push windows around
@@ -135,7 +137,7 @@ Item {
       color: Util.alpha(Commons.Color.background, 0.92)
       border.width: 1
       border.color: Util.alpha(tint, root.mode === "sleeping" ? 0.25 : 0.7)
-      opacity: root.mode === "sleeping" && !root.textShown ? 0.65 : 1
+      opacity: root.wanted ? 1 : 0
 
       Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
       Behavior on height { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }

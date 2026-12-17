@@ -33,7 +33,7 @@ The service expects this folder at `~/Projects/vexo-assistant`.
 ## The V on your screen
 
 A small overlay under the bar, in the middle (under the date). It is a V made of seven
-sound bars. Asleep it is a dim V of dots. When Vexo wakes, the bars move with your
+sound bars. Asleep it is hidden. When you say "Vexo" it appears and the bars move with your
 voice and say "Listening", with a thin line that drains as the awake time runs out.
 Amber bars say "Working" while Claude works. Coral bars say "Waiting for your answer".
 Claude's replies and errors appear in the same place for a few seconds, so there are
