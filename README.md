@@ -36,6 +36,7 @@ A small overlay under the bar, in the middle (under the date). It is a V made of
 sound bars. Asleep it is hidden. When you say "Vexo" it appears and the bars move with your
 voice and say "Listening", with a thin line that drains as the awake time runs out.
 Amber bars say "Working" while Claude works. Coral bars say "Waiting for your answer".
+While Claude works, the V shows what it is doing ("Clicking", "Opening firefox").
 Claude's replies and errors appear in the same place for a few seconds, so there are
 no popups on the right. It hides itself when Vexo is not running and ignores clicks.
 
@@ -46,6 +47,16 @@ no popups on the right. It hides itself when Vexo is not running and ignores cli
 
 Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. Without the overlay,
 set `popups = true` to get replies as desktop popups again.
+
+## Stop shortcut and your own rules
+
+`vexo stop` tells the running Vexo to stop and sleep, like saying "stop". Bind it to a key
+in `~/.config/hypr/bindings.lua`:
+
+    o.bind("SUPER + ALT + V", "Stop Vexo", "/home/YOU/Projects/vexo-assistant/.venv/bin/vexo stop")
+
+Put your own rules for Claude in `~/.config/vexo/instructions.txt` (read when Vexo starts,
+up to 2000 characters), for example "My browser is Zen." or "Reply in 5 words."
 
 ## Commands
 
