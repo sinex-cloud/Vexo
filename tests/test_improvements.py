@@ -63,7 +63,7 @@ def test_a_cut_sentence_is_joined_with_what_follows(monkeypatch):
     waits = _listen(monkeypatch, [(100, "Search for"), (50, "Search for kandle charts")])
     pcm, text, _ = app.sentence(iter(()), None)
     assert text == "Search for kandle charts" and len(pcm) == 150
-    assert waits == [float("inf"), 3.0]  # waits for more only after an unfinished sentence
+    assert waits == [float("inf"), app.settings["continue_wait"]]  # waits for more only after an unfinished sentence
 
 
 def test_an_unfinished_sentence_is_used_if_nothing_follows(monkeypatch):
@@ -80,7 +80,7 @@ def test_joining_stops_after_a_few_pieces(monkeypatch):
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "and")
     monkeypatch.setattr(audio, "record_utterance", lambda *a, **k: np.zeros(10, np.int16))
     pcm, _, _ = app.sentence(iter(()), None)
-    assert len(pcm) == 40  # first piece plus three more
+    assert len(pcm) == 60  # first piece plus five more
 
 
 # --- voice check ---------------------------------------------------------------------
@@ -180,7 +180,7 @@ def test_spoken_at_is_when_the_first_piece_was_heard(monkeypatch):
 
 def test_background_speech_is_not_held_back_to_wait_for_more(monkeypatch):
     waits = _listen(monkeypatch, [(100, "and then the")])
-    assert app.sentence(iter(()), None, may_join=lambda text: False)[1] == "and then the"
+    assert app.sentence(iter(()), None, wait_for_more=lambda text: 0)[1] == "and then the"
     assert waits == [float("inf")]
 
 

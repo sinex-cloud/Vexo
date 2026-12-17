@@ -99,7 +99,7 @@ def test_questions_stay_visible_for_the_whole_window(monkeypatch):
     calls = []
     monkeypatch.setattr(desktop, "_run", lambda argv, **kw: calls.append(argv))
     desktop.notify("Send it?")
-    assert calls[0][calls[0].index("-t") + 1] == "8000"
+    assert calls[0][calls[0].index("-t") + 1] == str(int(desktop.settings["window"] * 1000))
 
 
 def test_notification_failure_is_harmless(monkeypatch):

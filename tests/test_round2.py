@@ -1,0 +1,162 @@
+"""Second real session: long sentences, waking again and again, slow closing."""
+
+import numpy as np
+import pytest
+
+from test_daemon import Rig
+from vexo import __main__ as app
+from vexo import audio, desktop, fastlane, speech, wake
+from vexo.apps import App
+
+
+# --- "Vexo" alone wakes it too -------------------------------------------------------
+
+@pytest.mark.parametrize("text,command", [
+    ("Vexo, scroll down", "scroll down"), ("Vexo scroll down", "scroll down"),
+    ("Vex, open browser", "open browser"), ("vexa go back", "go back"),
+    ("Hey Vexo, close this.", "close this."), ("Vexo.", ""),
+])
+def test_vexo_without_hey(text, command):
+    assert wake.strip_wake(text) == command
+
+
+@pytest.mark.parametrize("text", [
+    "A veto would stop it.", "vector graphics", "next tab", "Texas is big", "I like vexo", "vexing problem",
+])
+def test_other_speech_still_does_not_wake(text):
+    assert wake.strip_wake(text) is None
+
+
+def test_the_name_alone_is_still_noise_but_a_command_with_it_is_not():
+    assert speech.clean("Vexo.") == "" and speech.clean("Vexo, scroll down.") == "Vexo, scroll down."
+
+
+# --- waiting for the rest of a long sentence -----------------------------------------
+
+def test_patience():
+    hold, cont = app.settings["hold"], app.settings["continue_wait"]
+    assert app.patience("close this", awake=False) == 0  # not for Vexo
+    assert app.patience("Hey Vexo.", awake=False) == 0  # only the wake word
+    assert app.patience("Hey Vexo, scroll down", awake=False) == 0  # a complete fast command
+    assert app.patience("Hey Vexo, find a video of the", awake=False) == cont
+    assert app.patience("Hey Vexo, find the video", awake=False) == hold  # Claude will get it: wait a moment
+    assert app.patience("There is a short", awake=True) == hold
+    assert app.patience("scroll down", awake=True) == 0
+
+
+def test_a_complete_sentence_for_claude_waits_a_moment_for_more(monkeypatch):
+    pieces = iter([np.zeros(100, np.int16), np.zeros(50, np.int16), None])
+    waits = []
+    monkeypatch.setattr(audio, "record_utterance", lambda *a, wait=0, **k: waits.append(wait) or next(pieces))
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: "find the video" if len(pcm) == 100 else "find the video of Sam")
+    _, text, _ = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
+    assert text == "find the video of Sam" and waits == [float("inf"), 1.0, 1.0]
+
+
+# --- it says when it stops listening, and stays awake longer -------------------------
+
+def test_it_says_when_it_goes_to_sleep():
+    r = Rig()
+    r.hear("Hey Vexo, close this")
+    timer = r.timers[-1]
+    assert timer.seconds == app.settings["window"] and not r.notes[-1].startswith("Sleeping")
+    r.now = timer.seconds + 1
+    timer.action()
+    assert r.notes[-1].startswith("Sleeping")
+
+
+def test_it_does_not_say_sleeping_while_still_awake_or_working():
+    jobs = []
+    r = Rig(submit=jobs.append, handled=False)
+    r.hear("Hey Vexo, reply to Sam")  # Claude is working
+    r.now = 100
+    r.timers[-1].action()
+    assert not any(n.startswith("Sleeping") for n in r.notes)
+    jobs.pop()()  # Claude answers: awake again, old timer replaced
+    assert r.timers[-2].cancelled
+    r.now = 105
+    r.timers[-1].action()  # not yet over
+    assert not any(n.startswith("Sleeping") for n in r.notes)
+
+
+def test_stop_cancels_the_sleep_message():
+    r = Rig()
+    r.hear("Hey Vexo, close this")
+    r.hear("stop")
+    assert r.timers[-1].cancelled
+
+
+def test_awake_for_longer_by_default():
+    assert app.settings["window"] >= 20
+
+
+# --- closing an app by name without Claude -------------------------------------------
+
+@pytest.mark.parametrize("said,action", [
+    ("close the browser", fastlane.Action("close_app", "browser")),
+    ("Close Chromium.", fastlane.Action("close_app", "chromium")),
+    ("close that tab", fastlane.Action("browser", "ctrl+w")),
+    ("close this", fastlane.Action("close")),
+    ("close the tab", fastlane.Action("browser", "ctrl+w")),
+])
+def test_close_commands(said, action):
+    assert fastlane.match(said) == action
+
+
+def test_unknown_app_goes_to_claude(monkeypatch):
+    monkeypatch.setattr(desktop, "close_app", lambda name: False)
+    assert fastlane.execute(fastlane.Action("close_app", "it")) is False
+
+
+def test_close_app_closes_the_most_recent_window_of_that_app(monkeypatch):
+    done = []
+    monkeypatch.setattr(desktop, "list_apps", lambda: [App("Chromium", "chromium.desktop")])
+    monkeypatch.setattr(desktop, "windows", lambda: [
+        {"class": "chromium", "address": "0xaa", "focusHistoryID": 3},
+        {"class": "chromium", "address": "0xbb", "focusHistoryID": 1},
+        {"class": "ghostty", "address": "0xcc", "focusHistoryID": 0},
+    ])
+    monkeypatch.setattr(desktop, "focus_window", lambda a: done.append(("focus", a)))
+    monkeypatch.setattr(desktop, "close_window", lambda: done.append("close"))
+    assert desktop.close_app("chromium") is True
+    assert done == [("focus", "0xbb"), "close"]
+
+
+def test_close_app_that_is_not_open_is_not_handled(monkeypatch):
+    monkeypatch.setattr(desktop, "list_apps", lambda: [App("Chromium", "chromium.desktop")])
+    monkeypatch.setattr(desktop, "windows", lambda: [])
+    monkeypatch.setattr(desktop, "close_window", lambda: pytest.fail("closed something"))
+    assert desktop.close_app("chromium") is False
+
+
+# --- searching the web from a new tab ------------------------------------------------
+
+@pytest.mark.parametrize("said,action", [
+    ("open a new tab and search for child mode", fastlane.Action("search_tab", "child mode")),
+    ("New tab and search Kernel Hunter.", fastlane.Action("search_tab", "Kernel Hunter")),
+    ("Google Kernel Hunter.", fastlane.Action("search", "Kernel Hunter")),
+    ("search for cats", None),  # may mean "search this site": Claude decides
+    ("Google", None),
+])
+def test_web_search(said, action):
+    assert fastlane.match(said) == action
+
+
+def test_search_types_into_the_address_bar(monkeypatch):
+    calls = []
+    monkeypatch.setattr(desktop, "press", lambda k: calls.append(("press", k)))
+    monkeypatch.setattr(desktop, "type_text", lambda t: calls.append(("type", t)))
+    monkeypatch.setattr(desktop.time, "sleep", lambda s: None)
+    desktop.search("child mode", new_tab=True)
+    desktop.search("cats")
+    assert calls == [("press", "ctrl+t"), ("type", "child mode"), ("press", "Return"),
+                     ("press", "ctrl+l"), ("type", "cats"), ("press", "Return")]
+
+
+@pytest.mark.parametrize("window,done", [("chromium", True), ("com.mitchellh.ghostty", False)])
+def test_search_only_in_a_browser(window, done, monkeypatch):
+    ran = []
+    monkeypatch.setattr(desktop, "active_class", lambda: window)
+    monkeypatch.setattr(desktop, "search", lambda text, new_tab=False: ran.append((text, new_tab)))
+    assert fastlane.execute(fastlane.Action("search_tab", "cats")) is done
+    assert ran == ([("cats", True)] if done else [])

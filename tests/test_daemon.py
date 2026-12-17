@@ -20,11 +20,23 @@ class Agent:
         self.log.append("<reset>")
 
 
+class FakeTimer:
+    def __init__(self, seconds, action):
+        self.seconds, self.action, self.cancelled, self.daemon = seconds, action, False, False
+
+    def start(self):
+        pass
+
+    def cancel(self):
+        self.cancelled = True
+
+
 class Rig:
     def __init__(self, reply="done", handled=True, submit=lambda f: f()):
-        self.agent, self.notes, self.ran, self.now = Agent(reply), [], [], 0.0
+        self.agent, self.notes, self.ran, self.now, self.timers = Agent(reply), [], [], 0.0, []
         self.daemon = Daemon(self.agent, execute=lambda a: self.ran.append(a.name) or handled,
-                             notify=self.notes.append, submit=submit, clock=lambda: self.now)
+                             notify=self.notes.append, submit=submit, clock=lambda: self.now,
+                             timer=lambda s, f: self.timers.append(FakeTimer(s, f)) or self.timers[-1])
 
     def hear(self, text, owner=True):
         self.daemon.hear(text, lambda follow_up=False: owner)
@@ -79,7 +91,7 @@ def test_mute_and_unmute():
     assert r.ran == ["close"]
 
 
-@pytest.mark.parametrize("delay,answered", [(5, True), (20, False)])
+@pytest.mark.parametrize("delay,answered", [(5, True), (30, False)])
 def test_question_is_cancelled_when_not_answered_in_time(delay, answered):
     r = Rig("Send this?")
     r.hear("Hey Vexo, reply to Sam")
@@ -101,6 +113,6 @@ def test_failing_command_shows_popup():
         raise RuntimeError("hyprctl: no")
 
     notes = []
-    d = Daemon(Agent(), execute=boom, notify=notes.append, submit=lambda f: f())
+    d = Daemon(Agent(), execute=boom, notify=notes.append, submit=lambda f: f(), timer=FakeTimer)
     d.hear("Hey Vexo, close this", lambda follow_up=False: True)
     assert any("failed" in n for n in notes)

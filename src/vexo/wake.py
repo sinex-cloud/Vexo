@@ -21,13 +21,12 @@ def strip_wake(text: str) -> str | None:
     """The command after the wake phrase ("" if none), or None if not addressed."""
     *lead, name = settings["wake"].lower().split()
     words = list(re.finditer(r"[\w']+", text))
-    start = 0
-    if lead:
-        if not words or words[0][0].lower() not in _LEADS:
-            return None
-        start = 1
-    best, end = 0.65, None  # how close a spelling must be
-    for count in (1, 2):  # Whisper may split the name: "vex oh"
+    if not words:
+        return None
+    start = 1 if lead and words[0][0].lower() in _LEADS else 0
+    alone = bool(lead) and start == 0  # just "Vexo": one word, and a closer spelling
+    best, end = (0.7 if alone else 0.65), None  # how close a spelling must be
+    for count in (1,) if alone else (1, 2):  # Whisper may split the name: "vex oh"
         part = words[start:start + count]
         if len(part) == count:
             score = SequenceMatcher(None, "".join(w[0] for w in part).lower(), name).ratio()

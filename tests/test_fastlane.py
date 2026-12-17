@@ -52,7 +52,7 @@ def test_natural_workspace_phrasings(text):
     ("Vexo enter.", Action("press", "Return")),
     ("Now type YouTube", Action("type", "YouTube")),
     ("Open a browser.", Action("open", "browser")),
-    ("Okay, close the browser.", None),  # which window that is, is for Claude
+    ("Okay, close the browser.", Action("close_app", "browser")),
 ])
 def test_real_session(text, action):
     assert match(text) == action

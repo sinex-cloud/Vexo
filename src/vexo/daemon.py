@@ -20,15 +20,29 @@ def _in_background(job: Callable[[], None]) -> None:
 
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
-                 submit=_in_background, clock=time.monotonic):
+                 submit=_in_background, clock=time.monotonic, timer=threading.Timer):
         self.agent, self.execute, self.notify = agent, execute, notify
-        self.submit, self.clock = submit, clock
+        self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
         self.muted = self.busy = self.pending = self.stopped = False
         self.open_until = float("-inf")  # until then no wake phrase is needed
         self.asked_at = float("-inf")
 
     def _keep_open(self) -> None:
         self.open_until = self.clock() + settings["window"]
+        self._cancel_timer()
+        self._timer = self.timer(settings["window"], self._sleep)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _cancel_timer(self) -> None:
+        if self._timer:
+            self._timer.cancel()
+            self._timer = None
+
+    def _sleep(self) -> None:
+        """Tell the user when it stops listening without the wake word."""
+        if not (self.busy or self.muted) and self.clock() >= self.open_until:
+            self.notify('Sleeping. Say "Vexo" to wake me.')
 
     def is_open(self) -> bool:
         return self.clock() <= self.open_until
@@ -65,6 +79,7 @@ class Daemon:
 
     def _stop(self) -> None:
         self.stopped = True
+        self._cancel_timer()
         self.pending = False
         self.open_until = float("-inf")
         self.agent.stop()

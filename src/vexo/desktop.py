@@ -4,6 +4,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 
 from vexo.apps import App, launch_app, list_apps, match_app
 from vexo.config import settings
@@ -153,17 +154,43 @@ def _default_app(kind: str, apps: list[App]) -> App | None:
                 App(kind, desktop_id) if desktop_id else None)
 
 
-def open_app(name: str) -> bool:
-    """Focus the app if it has a window, else launch it. False if unknown."""
+def _find_app(name: str) -> App | None:
     apps = list_apps()
     key = name.strip().lower()
-    app = _default_app(key, apps) if key in _DEFAULT_APPS else match_app(key, apps, cutoff=0.8)
+    return _default_app(key, apps) if key in _DEFAULT_APPS else match_app(key, apps, cutoff=0.8)
+
+
+def _windows_of(app: App) -> list[dict]:
+    ids = {app.desktop_id.removesuffix(".desktop").lower(), app.name.lower()}
+    return [w for w in windows() if w.get("class", "").lower() in ids]
+
+
+def open_app(name: str) -> bool:
+    """Focus the app if it has a window, else launch it. False if unknown."""
+    app = _find_app(name)
     if app is None:
         return False
-    ids = {app.desktop_id.removesuffix(".desktop").lower(), app.name.lower()}
-    for w in windows():
-        if w.get("class", "").lower() in ids:
-            focus_window(w["address"])
-            return True
-    launch_app(app)
+    if mine := _windows_of(app):
+        focus_window(mine[0]["address"])
+    else:
+        launch_app(app)
     return True
+
+
+def close_app(name: str) -> bool:
+    """Close the app's most recently used window. False if unknown or not open."""
+    app = _find_app(name)
+    mine = _windows_of(app) if app else []
+    if not mine:
+        return False
+    focus_window(min(mine, key=lambda w: w.get("focusHistoryID", 99))["address"])
+    close_window()
+    return True
+
+
+def search(text: str, new_tab: bool = False) -> None:
+    """Search the web from a browser's address bar."""
+    press("ctrl+t" if new_tab else "ctrl+l")
+    time.sleep(0.2)  # let the tab open
+    type_text(text)
+    press("Return")

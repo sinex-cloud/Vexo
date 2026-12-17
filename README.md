@@ -1,6 +1,6 @@
 # Vexo
 
-Voice control for an Omarchy (Hyprland) laptop. Say "Hey Vexo" and a command.
+Voice control for an Omarchy (Hyprland) laptop. Say "Hey Vexo" or just "Vexo", then a command.
 Common commands run at once. Everything else goes to Claude, which can see the
 screen and use the mouse and keyboard.
 
@@ -34,8 +34,10 @@ The service expects this folder at `~/Projects/vexo-assistant`.
 | "open browser / terminal / files / an app name" | opens or focuses it |
 | "workspace three", "move this to workspace five" | workspaces |
 | "close this", "fullscreen", "focus left" | windows |
+| "close the browser", "close Chromium" | closes that app's window, no questions asked |
 | "go back", "go forward", "reload" | browser page |
 | "new tab", "close tab", "next tab", "previous tab" | browser tabs |
+| "new tab and search for ...", "Google ..." | searches the web in a browser |
 | "scroll down", "scroll up" | scrolls |
 | "press enter", "press control T" | keys |
 | "type ..." | types the rest of the sentence |
@@ -44,9 +46,12 @@ The service expects this folder at `~/Projects/vexo-assistant`.
 | "stop" | stops what Claude is doing (no "Hey Vexo" needed then) |
 | anything else | Claude does it |
 
-For 8 seconds after a command you can speak without "Hey Vexo". When Claude asks
-something, answer "yes" or "no". If you pause where a sentence cannot end ("search
-for ..."), it waits up to 3 seconds for the rest.
+For 20 seconds after a command or an answer you can speak without "Vexo". A popup says
+"Sleeping" when that ends. When Claude asks something, answer "yes" or "no".
+
+It waits for you to go on: 4 seconds after a sentence that stops mid-way ("search
+for ..."), and 1 second after a complete sentence meant for Claude. Fast commands
+run at once.
 
 ## Turn it off
 
@@ -58,10 +63,11 @@ for ..."), it waits up to 3 seconds for the rest.
 `~/.config/vexo/config.toml`, all optional:
 
     wake = "hey vexo"
-    window = 8.0             # seconds without the wake phrase
+    window = 20.0            # seconds awake without the wake phrase
     silence = 0.3            # pause that ends a sentence
     speech_model = "auto"    # small.en on a GPU, base.en on the CPU
-    continue_wait = 3.0      # wait for the rest of a sentence cut off mid-way
+    continue_wait = 4.0      # wait for the rest of a sentence that stops mid-way
+    hold = 1.0               # wait for more after a sentence for Claude (0 = send at once)
     speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
     follow_up_threshold = 0.3  # voice check while awake
     claude_model = "sonnet"

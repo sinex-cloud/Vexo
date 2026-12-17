@@ -32,6 +32,10 @@ _SHORTCUTS = {  # spoken command -> the keys a browser binds
 _FILLERS = r"^(?:(?:okay|ok|now|yeah|so|and|then|just|please|can you|could you|i meant|hey|vexo)\b[\s,.!]*)+(?=\w)"
 _WORKSPACE = r"work ?(?:space|station)"  # Whisper often hears "workstation"
 
+_SEARCH = re.compile(
+    r"\W*(?P<tab>(?:open )?(?:a )?new tab(?: and)? )?(?:(?P<google>google)|search(?: for)?)\s+(?P<query>.+?)\W*",
+    re.IGNORECASE | re.DOTALL)
+
 _PATTERNS = [
     (rf"(?:(?:go|switch)(?: back)?(?: to)? )?{_WORKSPACE} {_NUM}", "workspace"),
     (rf"move (?:this|it|window|this window) (?:to )?{_WORKSPACE} {_NUM}", "move"),
@@ -39,7 +43,8 @@ _PATTERNS = [
     (r"(?:go )?back(?:(?: to)?(?: the)? previous page| one page)?", "back"),
     (r"(?:go )?forward", "forward"),
     (r"(?:open )?(?:a )?new tab", "newtab"),
-    (r"close (?:this |the |current )?tab", "closetab"),
+    (r"close (?:this |the |that |current )?tab", "closetab"),
+    (r"close (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "close_app"),
     (r"(?:go to )?(?:the )?next tab", "nexttab"),
     (r"(?:go to )?(?:the )?previous tab", "prevtab"),
     (r"(?:reload|refresh)(?: this| the)?(?: page)?", "reload"),
@@ -72,6 +77,9 @@ def _keys(spoken: str) -> str | None:
 def match(text: str) -> Action | None:
     """The whole sentence must be a known command; otherwise None."""
     text = re.sub(_FILLERS, "", text.strip(), flags=re.IGNORECASE)
+    searched = _SEARCH.fullmatch(text)
+    if searched and (searched["tab"] or searched["google"]):  # plain "search for" may mean this site
+        return Action("search_tab" if searched["tab"] else "search", searched["query"])
     typed = re.match(r"\W*type[\s,:]+(.+)", text, re.IGNORECASE | re.DOTALL)
     if typed:  # keep the dictated text exactly as heard
         return Action("type", typed[1].strip())
@@ -120,10 +128,15 @@ def execute(action: Action) -> bool:
     """False means "not handled here, give it to Claude"."""
     if action.name == "open":
         return desktop.open_app(action.arg)
-    if action.name == "browser":  # in a terminal or editor the same keys do something else
+    if action.name == "close_app":
+        return desktop.close_app(action.arg)
+    if action.name in ("browser", "search", "search_tab"):  # in a terminal or editor the keys do something else
         if not any(b in desktop.active_class().lower() for b in _BROWSERS):
             return False
-        desktop.press(action.arg)
+        if action.name == "browser":
+            desktop.press(action.arg)
+        else:
+            desktop.search(action.arg, new_tab=action.name == "search_tab")
         return True
     _RUN[action.name](action.arg)
     return True
