@@ -1,6 +1,7 @@
 """Problems found in the first real sessions."""
 
 import io
+import wave
 import time
 import types
 
@@ -230,3 +231,30 @@ def test_browser_shortcuts_only_go_to_browsers(window, pressed, monkeypatch):
     monkeypatch.setattr(desktop, "press", sent.append)
     assert fastlane.execute(fastlane.Action("browser", "ctrl+w")) is pressed
     assert sent == (["ctrl+w"] if pressed else [])
+
+
+# --- opt-in recording, so settings can be judged on the owner's real voice -----------
+
+def test_a_recording_keeps_the_audio_and_the_heard_text(tmp_path):
+    pcm = (np.arange(16000) % 100).astype(np.int16)
+    audio.save(pcm, "scroll down", tmp_path / "rec")
+    [wav] = (tmp_path / "rec").glob("*.wav")
+    with wave.open(str(wav)) as w:
+        assert w.getframerate() == 16000 and w.getnframes() == 16000
+        assert np.array_equal(np.frombuffer(w.readframes(16000), np.int16), pcm)
+    assert wav.with_suffix(".txt").read_text() == "scroll down\n"
+    assert (tmp_path / "rec").stat().st_mode & 0o077 == 0  # private to the user
+
+
+def test_recordings_do_not_overwrite_each_other(tmp_path):
+    for _ in range(3):
+        audio.save(np.zeros(160, np.int16), "x", tmp_path)
+    assert len(list(tmp_path.glob("*.wav"))) == 3
+
+
+def test_run_records_only_when_asked(monkeypatch):
+    seen = []
+    monkeypatch.setattr(app, "run", lambda record=False: seen.append(record))
+    app.main(["run"])
+    app.main(["run", "--record"])
+    assert seen == [False, True]

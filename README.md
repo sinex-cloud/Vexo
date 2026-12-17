@@ -71,7 +71,9 @@ text of any that were ignored, and how long Claude took.
 
 ## Privacy and limits
 
-- Speech is turned into text on the laptop. No audio is saved.
+- Speech is turned into text on the laptop. No audio is saved, unless you start it
+  with `vexo run --record`: then every sentence goes to `~/.local/share/vexo/recordings/`
+  (audio plus the text heard), only on this laptop. Delete the folder when done.
 - Fast commands stay local. Anything else sends its text, and screenshots when
   needed, to Anthropic.
 - Claude has no shell or file tools, but it could type into an open terminal.

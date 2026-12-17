@@ -4,8 +4,11 @@ import math
 import queue
 import subprocess
 import threading
+import wave
 from collections import deque
 from collections.abc import Callable, Iterator
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
 
@@ -81,3 +84,15 @@ def record_utterance(
         if quiet >= quiet_needed or len(said) * seconds >= limit:
             break
     return np.concatenate(said) if said else None
+
+
+def save(pcm: np.ndarray, heard: str, folder: Path) -> None:
+    """Keep a sentence as <time>.wav with what was heard in <time>.txt, only for the user."""
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    stem = folder / datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    with wave.open(f"{stem}.wav", "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(RATE)
+        w.writeframes(pcm.astype(np.int16).tobytes())
+    Path(f"{stem}.txt").write_text(heard + "\n")

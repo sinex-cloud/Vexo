@@ -3,7 +3,9 @@ import sys
 import time
 
 from vexo import fastlane
-from vexo.config import settings
+from vexo.config import DATA_DIR, settings
+
+RECORDINGS = DATA_DIR / "recordings"
 
 
 def say(text: str) -> None:
@@ -57,7 +59,7 @@ def sentence(mic, is_speech, may_join=lambda text: True):
     return pcm, text, spoken_at
 
 
-def run() -> None:
+def run(record: bool = False) -> None:
     import numpy as np
 
     from vexo import audio, speech, wake
@@ -73,6 +75,8 @@ def run() -> None:
         wake.embed(np.zeros(16000, np.int16))  # load now, not on first use
     else:
         print("vexo: no voice enrolled, anyone can wake it ('vexo enroll')", file=sys.stderr)
+    if record:
+        print(f"vexo: saving every sentence in {RECORDINGS} (delete it when done)", file=sys.stderr)
     daemon.notify("Ready")
     mic = audio.frames()
     while True:
@@ -80,6 +84,8 @@ def run() -> None:
             mic, is_speech, lambda text: daemon.is_open() or wake.strip_wake(text) is not None)
         if pcm is None:
             sys.exit("vexo: the microphone stream ended")
+        if record:
+            audio.save(pcm, text, RECORDINGS)
         if text:
             daemon.hear(text, lambda follow_up=False: wake.is_owner(pcm, follow_up, text), spoken_at)
 
@@ -90,7 +96,8 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
     sub.add_parser("once", help="listen for one sentence and run it")
     sub.add_parser("enroll", help="record your voice for the voice check")
-    sub.add_parser("run", help="listen all the time (what the service runs)")
+    sub.add_parser("run", help="listen all the time (what the service runs)").add_argument(
+        "--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
     args = p.parse_args(argv)
     if args.cmd == "say":
         say(" ".join(args.text))
@@ -102,7 +109,7 @@ def main(argv: list[str] | None = None) -> None:
         wake.enroll()
     else:
         try:
-            run()
+            run(args.record)
         except KeyboardInterrupt:
             print()  # Ctrl+C is how you quit
 
