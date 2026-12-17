@@ -1,9 +1,0 @@
-{
-  "starting": "Vexo is starting",
-  "sleeping": "Vexo is asleep. Say \"Vexo\" to wake it.",
-  "listening": "Vexo is listening: %1 s left",
-  "listeningEnding": "Vexo is about to sleep: %1 s left",
-  "working": "Vexo is working",
-  "asking": "Vexo is waiting for your answer: %1 s left",
-  "muted": "Vexo is not listening. Say \"Hey Vexo, start listening\"."
-}

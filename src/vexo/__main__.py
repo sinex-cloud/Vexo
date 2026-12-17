@@ -3,7 +3,7 @@ import sys
 import time
 from typing import NamedTuple
 
-from vexo import fastlane
+from vexo import desktop, fastlane
 from vexo.config import DATA_DIR, settings
 
 RECORDINGS = DATA_DIR / "recordings"
@@ -109,6 +109,34 @@ def mic() -> None:
     print(mic_verdict(pcm))
 
 
+def reading_time(text: str) -> float:
+    """Seconds a reply stays on screen; a question stays for as long as it can be answered."""
+    from vexo.daemon import is_question
+
+    return settings["window"] if is_question(text) else min(12.0, 3 + 0.35 * len(text.split()))
+
+
+def announce(text: str) -> None:
+    """Show a reply or an error on the overlay; a desktop popup only if the 'popups' setting is on."""
+    from vexo import status
+
+    status._safely(status.say, text, reading_time(text))
+    if settings["popups"]:
+        desktop.notify(text)
+    else:
+        desktop.note(text)
+
+
+def metered(frames, daemon):
+    """The same audio frames, while the overlay is told how loud you are (only while awake)."""
+    from vexo import status
+
+    for frame in frames:
+        if daemon.mode() in ("listening", "asking"):
+            status._safely(status.level, status.loudness(frame))
+        yield frame
+
+
 def run(record: bool = False) -> None:
     import signal
 
@@ -132,17 +160,17 @@ def _listen(record: bool) -> None:
     speech.load()
     is_speech = audio.speech_detector()
     agent = Claude()
-    daemon = Daemon(agent, verbose=record, publish=status.publish)
-    agent.warm_up(daemon.notify)  # so the first request does not wait for it
+    daemon = Daemon(agent, notify=announce, verbose=record, publish=status.publish)
+    agent.warm_up(announce)  # so the first request does not wait for it
     if wake.VOICE_FILE.exists():
         wake.embed(np.zeros(16000, np.int16))  # load now, not on first use
     else:
         print("vexo: no voice enrolled, anyone can wake it ('vexo enroll')", file=sys.stderr)
     if record:
         print(f"vexo: saving every sentence in {RECORDINGS} (delete it when done)", file=sys.stderr)
-    daemon.notify("Ready")
+    announce("Ready")
     status.publish("sleeping")
-    mic = audio.frames()
+    mic = metered(audio.frames(), daemon)
     while True:
         pcm, text, spoken_at, ended_at = sentence(mic, is_speech, lambda text: patience(text, daemon.is_open()))
         if pcm is None:

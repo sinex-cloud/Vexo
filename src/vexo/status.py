@@ -1,9 +1,17 @@
-"""What Vexo is doing, written where the bar widget can read it."""
+"""What Vexo is doing, written where the screen overlay can read it."""
 
 import json
+import math
 import os
+import threading
 import time
 from pathlib import Path
+
+from vexo.config import settings
+
+_lock = threading.Lock()
+_state = {"mode": "off", "until": 0.0, "span": 0.0, "level": 0.0, "text": "", "text_until": 0.0}
+_AWAKE = ("listening", "asking")
 
 
 def state_file() -> Path:
@@ -11,17 +19,47 @@ def state_file() -> Path:
     return Path(runtime) / "vexo" / "state.json"
 
 
-def write(mode: str, left: float = 0) -> None:
-    """mode: starting, sleeping, listening, working, asking or muted. left: seconds it stays awake."""
+def _flush() -> None:
     path = state_file()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"mode": mode, "until": time.time() + left}))
-    tmp.replace(path)  # the widget never reads half a file
+    tmp.write_text(json.dumps(_state))
+    tmp.replace(path)  # the overlay never reads half a file
+
+
+def write(mode: str, left: float = 0) -> None:
+    """mode: starting, sleeping, listening, working, asking or muted. left: seconds it stays awake."""
+    with _lock:
+        _state.update(mode=mode, until=time.time() + left, span=settings["window"] if left else 0.0)
+        if mode not in _AWAKE:
+            _state["level"] = 0.0
+        _flush()
+
+
+def level(value: float) -> None:
+    """How loud you are right now, 0 to 1. Only shown while awake."""
+    with _lock:
+        _state["level"] = round(value, 2) if _state["mode"] in _AWAKE else 0.0
+        _flush()
+
+
+def say(text: str, seconds: float) -> None:
+    """A reply or an error the overlay shows for a while."""
+    with _lock:
+        _state.update(text=text, text_until=time.time() + seconds)
+        _flush()
+
+
+def loudness(frame) -> float:
+    """One audio frame (int16) as 0 (silence, -50 dB) to 1 (loud speech, -22 dB)."""
+    rms = math.sqrt(sum(float(x) ** 2 for x in frame[::8]) / max(1, len(frame[::8]))) / 32768
+    return min(1.0, max(0.0, (20 * math.log10(rms + 1e-9) + 50) / 28))
 
 
 def clear() -> None:
     """Vexo is not running: the widget hides itself."""
+    with _lock:
+        _state.update(mode="off", until=0.0, span=0.0, level=0.0, text="", text_until=0.0)
     try:
         state_file().unlink(missing_ok=True)
     except OSError:
@@ -30,7 +68,11 @@ def clear() -> None:
 
 def publish(mode: str, left: float = 0) -> None:
     """write, but a full disk or odd runtime directory must never stop the assistant."""
+    _safely(write, mode, left)
+
+
+def _safely(call, *args) -> None:
     try:
-        write(mode, left)
+        call(*args)
     except OSError:
         pass

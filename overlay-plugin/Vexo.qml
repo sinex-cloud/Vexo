@@ -1,0 +1,234 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import qs.Commons
+import qs.Commons as Commons
+
+// The Vexo voice assistant, drawn as a V of seven sound bars just under the bar.
+// Vexo writes $XDG_RUNTIME_DIR/vexo/state.json (about 12 times a second while it
+// listens) and deletes it when it stops; this reads it and draws. Nothing here
+// takes input: clicks go straight through to whatever is below.
+Item {
+  id: root
+
+  property string mode: "off"
+  property real until: 0
+  property real span: 0
+  property real level: 0
+  property string text: ""
+  property real textUntil: 0
+
+  property real now: Date.now() / 1000
+  property real phase: 0
+  property real smooth: 0
+
+  readonly property bool awake: mode === "listening" || mode === "asking"
+  readonly property bool textShown: text !== "" && now < textUntil
+  readonly property bool animating: mode !== "off" && (awake || mode === "working" || mode === "starting" || textShown)
+  readonly property real remaining: Math.max(0, until - now)
+
+  readonly property int bars: 7
+  readonly property int barWidth: Style.space(5)
+  readonly property int barStep: Style.space(8)
+  readonly property int dot: Style.space(5)
+  readonly property int tallest: Style.space(24)
+  readonly property int vDepth: Style.space(5)  // how far each bar sits above the one nearer the middle
+  readonly property int pad: Style.space(12)
+  readonly property int maxTextWidth: Style.space(420)
+
+  // Left, middle, right of the V for each state. A listening V is cyan to violet to coral.
+  readonly property var palette: ({
+    "listening": ["#35e0d0", "#8a6bff", "#ff6f91"],
+    "asking": ["#ff9a62", "#ff6f91", "#c85bff"],
+    "working": ["#ffd166", "#ffb347", "#ff7a45"],
+    "starting": ["#8a6bff", "#8a6bff", "#8a6bff"],
+    "sleeping": ["#35e0d0", "#8a6bff", "#ff6f91"],
+    "muted": ["#8b8b98", "#8b8b98", "#8b8b98"]
+  })
+
+  function mix(a, b, t) {
+    var x = Qt.color(a), y = Qt.color(b)
+    return Qt.rgba(x.r + (y.r - x.r) * t, x.g + (y.g - x.g) * t, x.b + (y.b - x.b) * t, 1)
+  }
+
+  function colorOf(i, m) {
+    var stops = palette[m] || palette["sleeping"]
+    var t = i / (bars - 1)
+    return t < 0.5 ? mix(stops[0], stops[1], t * 2) : mix(stops[1], stops[2], (t - 0.5) * 2)
+  }
+
+  function lengthOf(i) {
+    var t = phase
+    if (mode === "listening") {
+      var voice = smooth * (0.55 + 0.45 * Math.abs(Math.sin(t * 9 + i * 1.7)))
+      return dot + Style.space(3) + Style.space(2) * Math.sin(t * 2 + i * 0.8) + (tallest - dot) * voice
+    }
+    if (mode === "working" || mode === "starting") return dot + Style.space(12) * (0.5 + 0.5 * Math.sin(t * 6 - i * 0.9))
+    if (mode === "asking") return dot + Style.space(7) * (0.5 + 0.5 * Math.sin(t * 2.4))
+    return dot
+  }
+
+  function apply(raw) {
+    try {
+      var data = JSON.parse(raw)
+      root.now = Date.now() / 1000
+      root.until = Number(data.until) || 0
+      root.span = Number(data.span) || 0
+      root.level = Number(data.level) || 0
+      root.text = String(data.text || "")
+      root.textUntil = Number(data.text_until) || 0
+      root.mode = String(data.mode)
+    } catch (e) {
+      root.mode = "off"
+    }
+  }
+
+  Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+
+  FileView {
+    path: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vexo/state.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: root.apply(text())
+    onLoadFailed: root.mode = "off"
+    onFileChanged: reload()
+  }
+
+  // Runs only while something moves; a sleeping V costs nothing.
+  Timer {
+    interval: 33
+    repeat: true
+    running: root.animating
+    onTriggered: {
+      root.now = Date.now() / 1000
+      root.phase += 0.033
+      root.smooth += (root.awake ? root.level : 0) > root.smooth
+        ? (root.level - root.smooth) * 0.6
+        : ((root.awake ? root.level : 0) - root.smooth) * 0.25
+    }
+  }
+
+  PanelWindow {
+    visible: root.mode !== "off"
+    anchors.top: true
+    exclusionMode: ExclusionMode.Normal
+    exclusiveZone: 0  // sit below the bar, never push windows around
+    implicitWidth: Style.space(640)
+    implicitHeight: Style.space(130)
+    color: "transparent"
+    mask: Region {}  // clicks go through
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "vexo-overlay"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+    Rectangle {
+      id: pill
+      readonly property bool wordy: header.text !== "" || body.text !== ""
+      readonly property color tint: root.colorOf(3, root.mode)
+      anchors.horizontalCenter: parent.horizontalCenter
+      anchors.top: parent.top
+      anchors.topMargin: Style.space(8)
+      width: root.pad * 2 + vee.width + (wordy ? Style.space(14) + words.width : 0)
+      height: Math.max(Style.space(46), words.height + root.pad * 1.5)
+      radius: Math.min(height / 2, Style.space(20))
+      color: Util.alpha(Commons.Color.background, 0.92)
+      border.width: 1
+      border.color: Util.alpha(tint, root.mode === "sleeping" ? 0.25 : 0.7)
+      opacity: root.mode === "sleeping" && !root.textShown ? 0.65 : 1
+
+      Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+      Behavior on height { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+      Behavior on opacity { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
+      Behavior on border.color { ColorAnimation { duration: Style.duration(180) } }
+
+      // The V: seven bars whose middles sit on a V, so it is a V even at rest and it
+      // stretches and shivers when you talk.
+      Item {
+        id: vee
+        x: root.pad
+        anchors.verticalCenter: parent.verticalCenter
+        width: (root.bars - 1) * root.barStep + root.barWidth
+        height: Style.space(34)
+
+        Repeater {
+          model: root.bars
+          Rectangle {
+            required property int index
+            readonly property real len: root.lengthOf(index)
+            width: root.barWidth
+            height: len
+            radius: width / 2
+            x: index * root.barStep
+            y: vee.height / 2 + (1.5 - Math.abs(index - 3) + 1.5) * root.vDepth - height / 2
+            color: root.colorOf(index, root.mode)
+            Behavior on height { NumberAnimation { duration: Style.duration(70) } }
+            Behavior on color { ColorAnimation { duration: Style.duration(200) } }
+          }
+        }
+      }
+
+      Column {
+        id: words
+        x: root.pad + vee.width + Style.space(14)
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.space(2)
+        width: Math.min(root.maxTextWidth, Math.max(headerMetrics.advanceWidth, bodyMetrics.advanceWidth))
+
+        Text {
+          id: header
+          textFormat: Text.PlainText
+          width: parent.width
+          visible: text !== ""
+          text: ["starting", "listening", "working", "asking", "muted"].indexOf(root.mode) >= 0 ? strings.t(root.mode) : ""
+          color: pill.tint
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          font.bold: true
+          font.letterSpacing: 1
+          font.capitalization: Font.AllUppercase
+        }
+        Text {
+          id: body
+          textFormat: Text.PlainText
+          width: parent.width
+          visible: text !== ""
+          text: root.textShown ? root.text : ""
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          wrapMode: Text.WordWrap
+          maximumLineCount: 4
+          elide: Text.ElideRight
+        }
+      }
+
+      // Time left before it falls asleep: a hairline that drains.
+      Rectangle {
+        visible: root.awake && root.span > 0
+        x: pill.radius
+        y: pill.height - Style.space(4)
+        height: Math.max(1, Style.space(2))
+        radius: height / 2
+        width: Math.max(0, (pill.width - pill.radius * 2) * Math.min(1, root.remaining / Math.max(1, root.span)))
+        color: Util.alpha(pill.tint, root.remaining <= 5 ? 0.9 : 0.45)
+      }
+    }
+
+    TextMetrics {
+      id: headerMetrics
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+      font.bold: true
+      font.letterSpacing: 1
+      font.capitalization: Font.AllUppercase
+      text: header.text
+    }
+    TextMetrics {
+      id: bodyMetrics
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      text: body.text
+    }
+  }
+}

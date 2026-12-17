@@ -30,18 +30,22 @@ To start it at login:
 
 The service expects this folder at `~/Projects/vexo-assistant`.
 
-## The bar widget
+## The V on your screen
 
-A status icon for the Omarchy bar: dim when asleep, bright while listening (hover
-for the seconds left), an hourglass while Claude works, a red question mark when it
-waits for your answer, crossed out when muted. It hides itself when Vexo is not running.
+A small overlay under the bar, in the middle (under the date). It is a V made of seven
+sound bars. Asleep it is a dim V of dots. When Vexo wakes, the bars move with your
+voice and say "Listening", with a thin line that drains as the awake time runs out.
+Amber bars say "Working" while Claude works. Coral bars say "Waiting for your answer".
+Claude's replies and errors appear in the same place for a few seconds, so there are
+no popups on the right. It hides itself when Vexo is not running and ignores clicks.
 
-    ln -s "$PWD/bar-plugin" ~/.config/omarchy/plugins/sinex-cloud.vexo
-    omarchy plugin enable sinex-cloud.vexo
-    omarchy bar put sinex-cloud.vexo
+    ln -s "$PWD/overlay-plugin" ~/.config/omarchy/plugins/sinex-cloud.vexo-overlay
+    omarchy-shell shell rescanPlugins
+    omarchy plugin enable sinex-cloud.vexo-overlay
+    omarchy-restart-shell
 
-Popups are only for Claude's replies, its questions and errors. For a popup with
-what it heard after every command, set `show_heard = true`.
+Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. Without the overlay,
+set `popups = true` to get replies as desktop popups again.
 
 ## Commands
 
@@ -62,8 +66,8 @@ what it heard after every command, set `show_heard = true`.
 | "stop" | stops what Claude is doing (no "Hey Vexo" needed then) |
 | anything else | Claude does it |
 
-For 20 seconds after a command or an answer you can speak without "Vexo". A popup says
-"Sleeping" when that ends. When Claude asks something, answer "yes" or "no".
+For 20 seconds after a command or an answer you can speak without "Vexo". The V goes dim
+when that ends. When Claude asks something, answer "yes" or "no".
 
 It waits for you to go on: 4 seconds after a sentence that stops mid-way ("search
 for ..."), and 1 second after a complete sentence meant for Claude. Fast commands
@@ -87,6 +91,7 @@ run at once.
     hold = 1.0               # wait for more after a sentence for Claude (0 = send at once)
     speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
     follow_up_threshold = 0.3  # voice check while awake
+    popups = false           # also send replies as desktop popups (the V already shows them)
     show_heard = false       # a popup with what it heard after every command
     claude_model = "sonnet"
 

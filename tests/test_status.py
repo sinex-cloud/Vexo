@@ -91,3 +91,54 @@ def test_a_broken_runtime_directory_does_not_stop_vexo(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(blocker))  # cannot make a directory inside a file
     status.publish("listening", 3)
     status.clear()
+
+
+def _read(tmp_path):
+    return json.loads((tmp_path / "vexo" / "state.json").read_text())
+
+
+def test_the_overlay_gets_level_and_reply_text(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    status.clear()
+    status.write("listening", 20)
+    status.level(0.6)
+    status.say("Opened the browser", 4)
+    data = _read(tmp_path)
+    assert data["mode"] == "listening" and data["span"] == 20 and data["level"] == 0.6
+    assert data["text"] == "Opened the browser" and data["text_until"] > time.time() + 3
+    status.write("sleeping")  # asleep: the bars stop moving, the text stays until it expires
+    data = _read(tmp_path)
+    assert data["level"] == 0 and data["text"] == "Opened the browser"
+    status.clear()
+
+
+def test_loudness_maps_to_zero_to_one():
+    import numpy as np
+
+    assert status.loudness(np.zeros(1280, np.int16)) == 0
+    assert status.loudness(np.full(1280, 3000, np.int16)) == 1  # about -21 dB: normal speech
+    quiet = status.loudness(np.full(1280, 300, np.int16))
+    assert 0 < quiet < 1
+
+
+def test_replies_show_on_the_overlay_not_as_a_popup(tmp_path, monkeypatch):
+    from vexo import __main__ as app
+    from vexo.config import settings
+
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    popups = []
+    monkeypatch.setattr(app.desktop, "notify", popups.append)
+    monkeypatch.setitem(settings, "popups", False)
+    app.announce("Send it?")
+    assert popups == [] and _read(tmp_path)["text"] == "Send it?"
+    monkeypatch.setitem(settings, "popups", True)
+    app.announce("Done")
+    assert popups == ["Done"]
+    status.clear()
+
+
+def test_reading_time_grows_with_the_text_and_a_question_waits_for_the_answer():
+    from vexo import __main__ as app
+
+    assert app.reading_time("Done") < app.reading_time("one two three four five six seven eight nine ten") <= 12
+    assert app.reading_time("Send it?") > 12  # the whole window

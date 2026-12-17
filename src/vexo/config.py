@@ -17,6 +17,7 @@ _DEFAULTS = {
     "speaker_threshold": 0.4,  # voice check when waking: higher is stricter
     "follow_up_threshold": 0.3,  # voice check once awake; your voice already opened the window
     "show_heard": False,  # a popup with what it heard, for every command (the bar shows its state)
+    "popups": False,  # also send replies as desktop popups; the overlay shows them already
     "claude_model": "sonnet",
 }
 
