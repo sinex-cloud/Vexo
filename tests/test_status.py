@@ -141,4 +141,4 @@ def test_reading_time_grows_with_the_text_and_a_question_waits_for_the_answer():
     from vexo import __main__ as app
 
     assert app.reading_time("Done") < app.reading_time("one two three four five six seven eight nine ten") <= 12
-    assert app.reading_time("Send it?") > 12  # the whole window
+    assert app.reading_time("Send it?") == app.settings["ask_window"]

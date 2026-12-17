@@ -9,6 +9,7 @@ DATA_DIR = Path.home() / ".local/share/vexo"
 _DEFAULTS = {
     "wake": "hey vexo",
     "window": 20.0,  # seconds it stays awake after a command or an answer
+    "ask_window": 10.0,  # seconds it waits for the answer to a question from Claude
     "silence": 0.3,  # seconds of quiet that end a sentence
     "continue_wait": 4.0,  # after a sentence that stops mid-way ("search for"), seconds to wait for the rest
     "hold": 1.0,  # after a sentence that is meant for Claude, seconds to wait in case you go on

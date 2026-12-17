@@ -24,6 +24,9 @@ def _in_background(job: Callable[[], None]) -> None:
     threading.Thread(target=job, daemon=True).start()
 
 
+ANSWER_WORDS = 8  # while a question waits, longer speech without "Vexo" is not an answer
+
+
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
                  submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False, publish=None, note=desktop.note):
@@ -33,14 +36,15 @@ class Daemon:
         self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
         self.verbose = verbose  # show speech that was ignored for lack of the wake phrase
         self._ended_at = None  # when the sentence being handled stopped, for the timing log
-        self.muted = self.busy = self.pending = self.stopped = False
+        self.muted = self.busy = self.pending = self.stopped = self.ignored = False
         self.open_until = float("-inf")  # until then no wake phrase is needed
         self.asked_at = float("-inf")
 
-    def _keep_open(self) -> None:
-        self.open_until = self.clock() + settings["window"]
+    def _keep_open(self, seconds: float | None = None) -> None:
+        seconds = settings["window"] if seconds is None else seconds
+        self.open_until = self.clock() + seconds
         self._cancel_timer()
-        self._timer = self.timer(settings["window"], self._sleep)
+        self._timer = self.timer(seconds, self._sleep)
         self._timer.daemon = True
         self._timer.start()
 
@@ -105,6 +109,10 @@ class Daemon:
                     print(f"vexo: not for me: {text!r}", file=sys.stderr)
                 return
             command = text
+            if self.pending and len(text.split()) > ANSWER_WORDS:  # an answer is short; this is a conversation
+                if self.verbose:
+                    print(f"vexo: not an answer: {text!r}", file=sys.stderr)
+                return
         # a short "stop" matches a voice poorly, and anyone saying it only puts it to sleep
         if self.is_open() and (a := fastlane.match(command)) and a.name == "stop":
             self._stop()
@@ -170,6 +178,9 @@ class Daemon:
             print(f"vexo: claude took {self.clock() - started:.1f}s{since}", file=sys.stderr)
             if self.stopped:
                 return
+            if reply.strip(" .!").upper() == "IGNORE":  # chatter: say nothing, keep waiting
+                self.ignored = True
+                return
             self.pending = is_question(reply)
             self.asked_at = self.clock()
             self.notify(reply)
@@ -177,7 +188,8 @@ class Daemon:
             if not self.stopped:
                 self.notify(f"Claude is unavailable: {e}")
         finally:
-            if not self.stopped:
-                self._keep_open()
+            if not self.stopped and not self.ignored:
+                self._keep_open(settings["ask_window"] if self.pending else None)
+            self.ignored = False
             self.busy = False
             self._publish()

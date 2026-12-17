@@ -113,7 +113,7 @@ def reading_time(text: str) -> float:
     """Seconds a reply stays on screen; a question stays for as long as it can be answered."""
     from vexo.daemon import is_question
 
-    return settings["window"] if is_question(text) else min(12.0, 3 + 0.35 * len(text.split()))
+    return settings["ask_window"] if is_question(text) else min(12.0, 3 + 0.35 * len(text.split()))
 
 
 def announce(text: str) -> None:

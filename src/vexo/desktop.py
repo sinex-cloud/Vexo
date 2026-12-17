@@ -137,7 +137,7 @@ def note(message: str) -> None:
 
 def notify(message: str) -> None:
     # a question stays visible for as long as it can be answered
-    ms = int(settings["window"] * 1000) if "?" in message else 2500
+    ms = int(settings["ask_window"] * 1000) if "?" in message else 2500
     if sys.stderr.isatty():  # show it in a terminal, but keep speech out of the service log
         print(f"vexo: {message}", file=sys.stderr)
     try:

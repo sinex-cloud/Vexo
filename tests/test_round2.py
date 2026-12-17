@@ -436,3 +436,45 @@ def test_other_speech_with_a_weak_voice_match_is_still_ignored():
     r.ran.clear()
     r.daemon.hear("close the browser", lambda follow_up=False: False, spoken_at=r.now)
     assert r.ran == [] and r.daemon.mode() == "listening"
+
+
+# --- chatter while a question waits ------------------------------------------------
+
+def _asking(reply="Send it?"):
+    jobs = []
+    r = _Rig(reply, handled=False, submit=jobs.append)
+    r.hear("Hey Vexo, reply to Sam")
+    jobs.pop()()  # Claude answers with the question
+    return r, jobs
+
+
+def test_claude_saying_ignore_shows_nothing_and_the_question_stays_open():
+    r, jobs = _asking()
+    r.agent.reply = "IGNORE"
+    r.notes.clear()
+    r.hear("so anyway my brother said")
+    jobs.pop()()
+    assert r.notes == [] and r.daemon.pending and r.daemon.mode() == "asking"
+
+
+def test_a_long_sentence_is_not_an_answer_but_yes_is():
+    r, jobs = _asking()
+    r.agent.log.clear()
+    r.hear("so I was telling him about the game we watched yesterday evening")
+    assert r.agent.log == [] and not jobs
+    r.hear("yes")
+    assert len(jobs) == 1
+
+
+def test_a_long_sentence_with_the_wake_phrase_is_still_heard():
+    r, jobs = _asking()
+    r.hear("Hey Vexo, actually send it to Sam and also copy Lea on the email please")
+    assert len(jobs) == 1
+
+
+def test_the_wait_for_an_answer_is_shorter_than_the_normal_window():
+    r, _ = _asking()
+    assert r.daemon.open_until == r.now + 10
+    r2 = _Rig("done", handled=False, submit=lambda f: f())
+    r2.hear("Hey Vexo, find the video")
+    assert r2.daemon.open_until == r2.now + 20
