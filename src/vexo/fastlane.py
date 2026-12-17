@@ -58,6 +58,9 @@ _PATTERNS = [
     (r"(?:un)?mute(?: audio| sound)?", "volume_mute"),
     (r"pause|resume|play", "pause"),
     (r"stop(?: it| that| now)?(?: stop(?: it| that| now)?)*", "stop"),
+    # ways of saying "I am done": same as stop, it goes to sleep
+    (r"(?:go to )?sleep|that(?: s| is)? (?:all|it|enough)|never ?mind|cancel|enough|good ?bye|bye|be quiet"
+     r"|(?:thanks|thank you)(?: very much| a lot)?", "stop"),
     (r"stop listening", "mute"),
     (r"start listening", "unmute"),
     (r"open (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "open"),
@@ -85,7 +88,7 @@ def match(text: str) -> Action | None:
     if typed:  # keep the dictated text exactly as heard
         return Action("type", typed[1].strip())
     said = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
-    said = re.sub(r"(?: (?:please|as well|too|also|again))+$", "", said)
+    said = re.sub(r"(?: (?:please|as well|too|also|again|vexo))+$", "", said)
     for pattern, name in _PATTERNS:
         m = re.fullmatch(pattern, said)
         if not m:

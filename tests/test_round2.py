@@ -400,3 +400,39 @@ def test_popups_carry_the_logo(monkeypatch):
     desktop.notify("hi")
     icon = calls[0][calls[0].index("-i") + 1]
     assert icon.endswith("vexo.svg") and desktop.ICON.exists()
+
+
+# --- "stop" and its synonyms put it to sleep, even with a weak voice match -------
+
+import pytest as _pytest
+
+from test_daemon import Rig as _Rig
+from vexo import fastlane as _fl
+
+
+@_pytest.mark.parametrize("said", [
+    "Go to sleep.", "sleep", "That's all.", "That's it", "Never mind.", "Nevermind", "Cancel", "That's enough.",
+    "Thanks.", "Thank you.", "Thank you, Vexo.", "Goodbye", "Bye", "Okay, stop.", "Stop, Vexo.", "Be quiet",
+])
+def test_ways_to_say_stop(said):
+    assert _fl.match(said) == _fl.Action("stop")
+
+
+@_pytest.mark.parametrize("said", ["Thanks for the update on Sam", "Sleep mode settings", "Cancel the order and email Sam"])
+def test_longer_sentences_are_not_stop(said):
+    assert _fl.match(said) is None
+
+
+def test_stop_works_when_the_voice_match_is_weak_and_it_sleeps_at_once():
+    r = _Rig()
+    r.hear("Hey Vexo, close this")
+    r.daemon.hear("Stop!", lambda follow_up=False: False, spoken_at=r.now)  # the voice check says "not you"
+    assert r.daemon.mode() == "sleeping"
+
+
+def test_other_speech_with_a_weak_voice_match_is_still_ignored():
+    r = _Rig()
+    r.hear("Hey Vexo, close this")
+    r.ran.clear()
+    r.daemon.hear("close the browser", lambda follow_up=False: False, spoken_at=r.now)
+    assert r.ran == [] and r.daemon.mode() == "listening"

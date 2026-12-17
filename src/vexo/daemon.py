@@ -105,6 +105,10 @@ class Daemon:
                     print(f"vexo: not for me: {text!r}", file=sys.stderr)
                 return
             command = text
+        # a short "stop" matches a voice poorly, and anyone saying it only puts it to sleep
+        if self.is_open() and (a := fastlane.match(command)) and a.name == "stop":
+            self._stop()
+            return
         if not owner(follow_up):
             return
         if command:
