@@ -198,3 +198,14 @@ def test_misheard_workspace_before_a_number(said, n):
 @pytest.mark.parametrize("said", ["go to page 3", "go to chapter 2", "oxidation 1", "volume 5", "go to vocation"])
 def test_other_things_with_a_number_are_not_workspaces(said):
     assert fastlane.match(said) is None
+
+
+def test_clipping_is_called_out_in_the_log(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([1.0, 0.0]))
+    loud = np.full(16000, 32767, np.int16)  # every sample at full scale
+    wake.is_owner(loud)
+    assert "too loud" in capsys.readouterr().err
+    wake.is_owner(np.full(16000, 3000, np.int16))
+    assert "too loud" not in capsys.readouterr().err
