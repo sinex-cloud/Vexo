@@ -136,6 +136,11 @@ class Daemon:
         self.agent.stop()
         self.note("Stopped")
 
+    def stop_now(self) -> None:
+        """The stop shortcut: same as saying stop."""
+        self._stop()
+        self._publish()
+
     def _handle(self, command: str) -> None:
         action = fastlane.match(command)
         name = action.name if action else None

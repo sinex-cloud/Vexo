@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 import time
 from typing import NamedTuple
@@ -145,12 +146,32 @@ def run(record: bool = False) -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # systemd stop: still clean up the bar
     status.publish("starting")
     try:
+        status.pid_file().parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        status.pid_file().write_text(str(os.getpid()))
+    except OSError:
+        pass
+    try:
         _listen(record)
     finally:
         status.clear()
+        status.pid_file().unlink(missing_ok=True)
+
+
+def stop_running() -> None:
+    """What the stop shortcut runs: tells the running Vexo to stop and sleep."""
+    import signal
+
+    from vexo import status
+
+    try:
+        os.kill(int(status.pid_file().read_text()), signal.SIGUSR1)
+    except (OSError, ValueError):
+        sys.exit("vexo: not running")
 
 
 def _listen(record: bool) -> None:
+    import signal
+
     import numpy as np
 
     from vexo import audio, speech, status, wake
@@ -160,7 +181,9 @@ def _listen(record: bool) -> None:
     speech.load()
     is_speech = audio.speech_detector()
     agent = Claude()
+    agent.on_step = lambda text: status._safely(status.step, text)
     daemon = Daemon(agent, notify=announce, verbose=record, publish=status.publish)
+    signal.signal(signal.SIGUSR1, lambda *_: daemon.stop_now())  # the stop shortcut
     agent.warm_up(announce)  # so the first request does not wait for it
     if wake.VOICE_FILE.exists():
         wake.embed(np.zeros(16000, np.int16))  # load now, not on first use
@@ -187,6 +210,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
     sub.add_parser("once", help="listen for one sentence and run it")
     sub.add_parser("enroll", help="record your voice for the voice check")
+    sub.add_parser("stop", help="tell the running Vexo to stop and sleep (bind it to a key)")
     sub.add_parser("mic", help="check the microphone level for 5 seconds")
     sub.add_parser("run", help="listen all the time (what the service runs)").add_argument(
         "--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
@@ -195,6 +219,8 @@ def main(argv: list[str] | None = None) -> None:
         say(" ".join(args.text))
     elif args.cmd == "once":
         once()
+    elif args.cmd == "stop":
+        stop_running()
     elif args.cmd == "mic":
         mic()
     elif args.cmd == "enroll":

@@ -9,8 +9,8 @@ from pathlib import Path
 
 from vexo.config import settings
 
-_lock = threading.Lock()
-_state = {"mode": "off", "until": 0.0, "span": 0.0, "level": 0.0, "text": "", "text_until": 0.0}
+_lock = threading.RLock()  # reentrant: the stop signal can arrive while the main thread is writing
+_state = {"mode": "off", "until": 0.0, "span": 0.0, "level": 0.0, "text": "", "text_until": 0.0, "step": ""}
 _AWAKE = ("listening", "asking")
 
 
@@ -33,6 +33,8 @@ def write(mode: str, left: float = 0) -> None:
         _state.update(mode=mode, until=time.time() + left, span=settings["window"] if left else 0.0)
         if mode not in _AWAKE:
             _state["level"] = 0.0
+        if mode != "working":
+            _state["step"] = ""
         _flush()
 
 
@@ -40,6 +42,13 @@ def level(value: float) -> None:
     """How loud you are right now, 0 to 1. Only shown while awake."""
     with _lock:
         _state["level"] = round(value, 2) if _state["mode"] in _AWAKE else 0.0
+        _flush()
+
+
+def step(text: str) -> None:
+    """What Claude is doing right now, shown while it works."""
+    with _lock:
+        _state["step"] = text
         _flush()
 
 
@@ -56,10 +65,14 @@ def loudness(frame) -> float:
     return min(1.0, max(0.0, (20 * math.log10(rms + 1e-9) + 50) / 28))
 
 
+def pid_file() -> Path:
+    return state_file().with_name("pid")
+
+
 def clear() -> None:
     """Vexo is not running: the widget hides itself."""
     with _lock:
-        _state.update(mode="off", until=0.0, span=0.0, level=0.0, text="", text_until=0.0)
+        _state.update(mode="off", until=0.0, span=0.0, level=0.0, text="", text_until=0.0, step="")
     try:
         state_file().unlink(missing_ok=True)
     except OSError:

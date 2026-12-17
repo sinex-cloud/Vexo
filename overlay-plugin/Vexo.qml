@@ -17,6 +17,7 @@ Item {
   property real span: 0
   property real level: 0
   property string text: ""
+  property string step: ""
   property real textUntil: 0
 
   property real now: Date.now() / 1000
@@ -79,6 +80,7 @@ Item {
       root.span = Number(data.span) || 0
       root.level = Number(data.level) || 0
       root.text = String(data.text || "")
+      root.step = String(data.step || "")
       root.textUntil = Number(data.text_until) || 0
       root.mode = String(data.mode)
     } catch (e) {
@@ -195,7 +197,7 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           visible: text !== ""
-          text: root.textShown ? root.text : ""
+          text: root.mode === "working" && root.step !== "" ? root.step : (root.textShown ? root.text : "")
           color: Commons.Color.popups.text
           font.family: Style.font.family
           font.pixelSize: Style.font.body

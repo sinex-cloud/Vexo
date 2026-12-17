@@ -12,7 +12,7 @@ import sys
 import threading
 import time
 
-from vexo.config import DATA_DIR, settings
+from vexo.config import DATA_DIR, INSTRUCTIONS_FILE, settings
 from vexo.daemon import AgentError, is_question
 
 MAX_TURNS = 20  # then start over, so old context does not slow it down
@@ -31,6 +31,31 @@ PROMPT = (
 )
 
 
+def instructions() -> str:
+    """Your own rules from ~/.config/vexo/instructions.txt, added to the prompt."""
+    try:
+        extra = INSTRUCTIONS_FILE.read_text().strip()[:2000]
+    except OSError:
+        return ""
+    return f"\nThe user's own rules, always follow them:\n{extra}" if extra else ""
+
+
+_STEPS = {
+    "screenshot": "Looking at the screen", "click": "Clicking", "scroll": "Scrolling", "type_text": "Typing",
+    "press_keys": "Pressing keys", "list_windows": "Checking windows", "focus_window": "Switching window",
+    "focus_workspace": "Switching workspace", "move_window_to_workspace": "Moving the window",
+    "close_window": "Closing the window", "fullscreen": "Going fullscreen",
+}
+
+
+def step_text(tool: str, args: dict) -> str:
+    """What a tool call looks like to you: 'Opening firefox'."""
+    name = tool.rsplit("__", 1)[-1]
+    if name == "open_app":
+        return f"Opening {args.get('name', 'an app')}"[:60]
+    return _STEPS.get(name, "Working")
+
+
 def command() -> list[str]:
     tools = {"mcpServers": {"vexo": {"command": sys.executable, "args": ["-m", "vexo.tools"]}}}
     return [
@@ -38,7 +63,7 @@ def command() -> list[str]:
         "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
         "--setting-sources", "", "--strict-mcp-config", "--mcp-config", json.dumps(tools),
         "--tools", "", "--allowedTools", "mcp__vexo", "--no-session-persistence",
-        "--system-prompt", PROMPT,
+        "--system-prompt", PROMPT + instructions(),
     ]
 
 
@@ -52,6 +77,7 @@ class Claude:
     def __init__(self, argv: list[str] | None = None, timeout: float = 120):
         self.argv, self.timeout = argv or command(), timeout
         self.proc = None
+        self.on_step = None  # on_step("Clicking"): what Claude is doing right now
         self.turns = 0
         self._lines: queue.Queue = queue.Queue()
 
@@ -105,6 +131,10 @@ class Claude:
             deadline = time.monotonic() + self.timeout  # for the whole request
             while (line := lines.get(timeout=max(0, deadline - time.monotonic()))) is not None:
                 reply = json.loads(line)
+                if reply.get("type") == "assistant" and self.on_step:
+                    for block in reply.get("message", {}).get("content", []):
+                        if isinstance(block, dict) and block.get("type") == "tool_use":
+                            self.on_step(step_text(block.get("name", ""), block.get("input") or {}))
                 if reply.get("type") != "result":
                     continue
                 answer = reply.get("result") or reply.get("subtype", "no answer")

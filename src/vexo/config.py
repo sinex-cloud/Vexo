@@ -4,6 +4,7 @@ import tomllib
 from pathlib import Path
 
 CONFIG_FILE = Path.home() / ".config/vexo/config.toml"
+INSTRUCTIONS_FILE = CONFIG_FILE.parent / "instructions.txt"  # your own rules for Claude, one per line
 DATA_DIR = Path.home() / ".local/share/vexo"
 
 _DEFAULTS = {
