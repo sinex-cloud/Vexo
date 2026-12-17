@@ -13,7 +13,7 @@ import threading
 import time
 
 from vexo.config import DATA_DIR, settings
-from vexo.daemon import AgentError
+from vexo.daemon import AgentError, is_question
 
 MAX_TURNS = 20  # then start over, so old context does not slow it down
 
@@ -109,7 +109,7 @@ class Claude:
                 if reply.get("is_error"):
                     raise AgentError(answer)
                 # never throw away a conversation that is waiting for a yes
-                self.turns = 0 if "?" in answer else self.turns + 1
+                self.turns = 0 if is_question(answer) else self.turns + 1
                 return answer
             raise AgentError("claude stopped")
         except queue.Empty:

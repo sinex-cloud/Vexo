@@ -1,5 +1,6 @@
 import configparser
 import difflib
+import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +37,9 @@ def match_app(query: str, apps: Sequence[App], cutoff: float = 0.6) -> App | Non
     for a in apps:
         if a.name.lower() == q:
             return a
+    whole = [a for a in apps if q in re.findall(r"\w+", a.name.lower())]  # "writer" in "LibreOffice Writer"
+    if whole:
+        return whole[0] if len(whole) == 1 else None  # "code": do not guess between Visual Studio Code and Claude Code
     best, best_score = None, cutoff
     for a in apps:
         score = difflib.SequenceMatcher(None, q, a.name.lower()).ratio()

@@ -1,5 +1,6 @@
 """What happens to each sentence that is heard."""
 
+import re
 import sys
 import threading
 import time
@@ -12,6 +13,11 @@ from vexo.wake import strip_wake
 
 class AgentError(Exception):
     pass
+
+
+def is_question(reply: str) -> bool:
+    """A reply that ends in a question waits for an answer; one that only quotes a "?" does not."""
+    return re.search(r"\?(?:\s*\([^)]*\))?\s*$", reply) is not None
 
 
 def _in_background(job: Callable[[], None]) -> None:
@@ -133,7 +139,7 @@ class Daemon:
             print(f"vexo: claude took {self.clock() - started:.1f}s{since}", file=sys.stderr)
             if self.stopped:
                 return
-            self.pending = "?" in reply
+            self.pending = is_question(reply)
             self.asked_at = self.clock()
             self.notify(reply)
         except AgentError as e:

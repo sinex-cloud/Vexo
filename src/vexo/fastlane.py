@@ -45,7 +45,7 @@ _PATTERNS = [
     (r"(?:go )?forward", "forward"),
     (r"(?:open )?(?:a )?new tab", "newtab"),
     (r"close (?:this |the |that |current )?tab", "closetab"),
-    (r"close (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "close_app"),
+    (r"close (?:(?:the|a|an|my|this|that)(?: entire| whole)? )?(\S+(?: \S+){0,2})", "close_app"),
     (r"(?:go to )?(?:the )?next tab", "nexttab"),
     (r"(?:go to )?(?:the )?previous tab", "prevtab"),
     (r"(?:reload|refresh)(?: this| the)?(?: page)?", "reload"),
@@ -85,7 +85,7 @@ def match(text: str) -> Action | None:
     if typed:  # keep the dictated text exactly as heard
         return Action("type", typed[1].strip())
     said = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
-    said = re.sub(r"(?: please)+$", "", said)
+    said = re.sub(r"(?: (?:please|as well|too|also))+$", "", said)
     for pattern, name in _PATTERNS:
         m = re.fullmatch(pattern, said)
         if not m:

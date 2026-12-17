@@ -275,3 +275,39 @@ def test_it_stays_quiet_otherwise(capsys):
     r = Rig()
     r.hear("hey necks open the browser")
     assert capsys.readouterr().err == ""
+
+
+# --- found in the third real session -------------------------------------------------
+
+def test_a_short_name_is_not_guessed_when_several_apps_have_it():
+    from vexo.apps import match_app
+
+    apps = [App("Visual Studio Code", "vscode.desktop"), App("Claude Code", "claude.desktop"),
+            App("Codex", "codex.desktop"), App("LibreOffice Writer", "writer.desktop")]
+    assert match_app("code", apps, cutoff=0.8) is None  # was Codex
+    assert match_app("codex", apps, cutoff=0.8).name == "Codex"
+    assert match_app("studio", apps, cutoff=0.8).name == "Visual Studio Code"
+    assert match_app("writer", apps, cutoff=0.8).name == "LibreOffice Writer"
+
+
+@pytest.mark.parametrize("said,action", [
+    ("close this browser", fastlane.Action("close_app", "browser")),
+    ("Now close the entire browser", fastlane.Action("close_app", "browser")),
+    ("close that whole browser", fastlane.Action("close_app", "browser")),
+    ("close the tab as well", fastlane.Action("browser", "ctrl+w")),
+    ("go back to workstation 2 please", fastlane.Action("workspace", "2")),
+    ("go back to workstation 2 too", fastlane.Action("workspace", "2")),
+])
+def test_more_ways_to_say_the_same(said, action):
+    assert fastlane.match(said) == action
+
+
+@pytest.mark.parametrize("reply,asks", [
+    ("Send it?", True), ("Close it without saving?", True), ("Send it? (yes/no)", True),
+    ('Copilot replied: "Hello! What are we working on?" It used the MAI model.', False),
+    ("Done. Anything else?", True), ("I closed it.", False),
+])
+def test_only_a_reply_that_ends_in_a_question_waits_for_an_answer(reply, asks):
+    from vexo.daemon import is_question
+
+    assert is_question(reply) is asks
