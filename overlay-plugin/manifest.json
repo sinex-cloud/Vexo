@@ -5,7 +5,12 @@
   "version": "1.0.0",
   "author": "sinex-cloud",
   "description": "A V made of sound bars under the bar: shows when Vexo listens, how loud you are, and what it answers",
-  "kinds": ["panel"],
+  "kinds": [
+    "panel"
+  ],
   "keepLoaded": true,
-  "entryPoints": { "panel": "Vexo.qml" }
+  "entryPoints": {
+    "panel": "Vexo.qml"
+  },
+  "license": "MIT"
 }

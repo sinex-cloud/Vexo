@@ -1,0 +1,21 @@
+name: Bug report
+description: Something does not work
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Your setup
+      description: Output of `vexo --version`, Hyprland version, GPU or CPU only, Omarchy version if you use it.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: From `journalctl --user -u vexo -n 100`. Remove anything private.

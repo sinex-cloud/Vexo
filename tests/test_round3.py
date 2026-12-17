@@ -75,3 +75,11 @@ def test_vexo_stop_says_so_when_it_is_not_running(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     with pytest.raises(SystemExit):
         app.stop_running()
+
+
+def test_version_flag_prints_the_package_version(capsys):
+    import pytest
+
+    with pytest.raises(SystemExit) as e:
+        app.main(["--version"])
+    assert e.value.code == 0 and capsys.readouterr().out.startswith("vexo ")

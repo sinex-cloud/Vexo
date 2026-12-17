@@ -128,3 +128,7 @@ text of any that were ignored, and how long Claude took.
 - The microphone's hardware gain is set by the volume: `wpctl set-volume
   @DEFAULT_AUDIO_SOURCE@ 0.2`. Too high and speech clips and is misheard.
   `vexo mic` shows whether it is right.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -204,8 +204,18 @@ def _listen(record: bool) -> None:
             daemon.hear(text, lambda follow_up=False: wake.is_owner(pcm, follow_up, text), spoken_at, ended_at)
 
 
+def _version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("vexo-assistant")
+    except PackageNotFoundError:
+        return "unknown"
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="vexo")
+    p.add_argument("--version", action="version", version=f"vexo {_version()}")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
     sub.add_parser("once", help="listen for one sentence and run it")

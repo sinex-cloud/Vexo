@@ -1,7 +1,20 @@
 [project]
-name = "vexo"
+name = "vexo-assistant"
 version = "0.1.0"
-description = "Voice control for this Omarchy laptop"
+description = "Hands-free voice control for a Hyprland (Omarchy) desktop: fast local commands, Claude for the rest"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+keywords = ["voice-assistant", "voice-control", "hyprland", "omarchy", "wayland", "claude", "whisper", "linux"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
 authors = [
     { name = "sinex-cloud" }
 ]
@@ -21,6 +34,9 @@ gpu = [
     "nvidia-cublas-cu12>=12.9.3.13",
     "nvidia-cudnn-cu12>=9,<10",
 ]
+
+[tool.uv.build-backend]
+module-name = "vexo"
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
