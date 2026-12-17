@@ -1,0 +1,108 @@
+"""What happens to each sentence that is heard."""
+
+import threading
+import time
+from collections.abc import Callable
+
+from vexo import desktop, fastlane
+from vexo.config import settings
+from vexo.wake import strip_wake
+
+
+class AgentError(Exception):
+    pass
+
+
+def _in_background(job: Callable[[], None]) -> None:
+    threading.Thread(target=job, daemon=True).start()
+
+
+class Daemon:
+    def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
+                 submit=_in_background, clock=time.monotonic):
+        self.agent, self.execute, self.notify = agent, execute, notify
+        self.submit, self.clock = submit, clock
+        self.muted = self.busy = self.pending = self.stopped = False
+        self.open_until = float("-inf")  # until then no wake phrase is needed
+        self.asked_at = float("-inf")
+
+    def _keep_open(self) -> None:
+        self.open_until = self.clock() + settings["window"]
+
+    def hear(self, text: str, owner: Callable[[], bool], spoken_at: float | None = None) -> None:
+        spoken_at = self.clock() if spoken_at is None else spoken_at
+        command = strip_wake(text)
+        if self.busy:  # "stop" always; otherwise only fast commands, with the phrase
+            action = fastlane.match(text if command is None else command)
+            if action and action.name == "stop":
+                self._stop()
+            elif command and owner():
+                self._handle(command)
+            return
+        if self.pending:
+            if spoken_at < self.asked_at:  # said before the question was shown
+                return
+            if spoken_at > self.open_until:  # question never answered
+                self.pending = False
+                self.agent.reset()
+        if command is None:
+            if spoken_at > self.open_until:
+                return
+            command = text
+        if not owner():
+            return
+        if command:
+            self._handle(command)
+        else:
+            self._keep_open()
+            self.notify("Listening")
+
+    def _stop(self) -> None:
+        self.stopped = True
+        self.pending = False
+        self.open_until = float("-inf")
+        self.agent.stop()
+        self.notify("Stopped")
+
+    def _handle(self, command: str) -> None:
+        action = fastlane.match(command)
+        name = action.name if action else None
+        if self.muted and name != "unmute":
+            return
+        self._keep_open()
+        if name == "stop":
+            self._stop()
+            return
+        if name in ("mute", "unmute"):
+            self.muted = name == "mute"
+            self.notify("Not listening" if self.muted else "Listening")
+            return
+        self.notify(command)
+        if action:
+            try:
+                if self.execute(action):
+                    return
+            except Exception as e:  # a failed command must not end the service
+                self.notify(f"That failed: {e}")
+                return
+        if self.busy:
+            self.notify("Still working. Say stop to cancel.")
+            return
+        self.busy, self.stopped = True, False
+        self.submit(lambda: self._ask(command))
+
+    def _ask(self, command: str) -> None:
+        try:
+            reply = self.agent.ask(command)
+            if self.stopped:
+                return
+            self.pending = "?" in reply
+            self.asked_at = self.clock()
+            self.notify(reply)
+        except AgentError as e:
+            if not self.stopped:
+                self.notify(f"Claude is unavailable: {e}")
+        finally:
+            if not self.stopped:
+                self._keep_open()
+            self.busy = False

@@ -1,0 +1,14 @@
+[Unit]
+Description=Vexo voice control
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service ydotool.service
+Wants=ydotool.service
+
+[Service]
+ExecStart=%h/Projects/vexo-assistant/.venv/bin/vexo run
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

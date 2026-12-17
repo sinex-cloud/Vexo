@@ -1,0 +1,109 @@
+"""Common commands, matched and run locally without any AI."""
+
+import re
+from dataclasses import dataclass
+
+from vexo import desktop
+
+
+@dataclass(frozen=True)
+class Action:
+    name: str
+    arg: str = ""
+
+
+_NUMBERS = dict(zip("one two three four five six seven eight nine ten".split(), map(str, range(1, 11))))
+_NUM = r"(\d|10|" + "|".join(_NUMBERS) + ")"
+_DIRECTIONS = {"left": "l", "right": "r", "up": "u", "down": "d"}
+_MODS = {"control": "ctrl", "ctrl": "ctrl", "shift": "shift", "alt": "alt", "super": "super", "windows": "super"}
+_KEYS = {
+    "enter": "Return", "return": "Return", "escape": "Escape", "tab": "Tab", "space": "space",
+    "backspace": "BackSpace", "delete": "Delete", "up": "Up", "down": "Down", "left": "Left",
+    "right": "Right", "page up": "Page_Up", "page down": "Page_Down", "home": "Home", "end": "End",
+}
+
+# words people put in front of a command
+_FILLERS = r"^(?:(?:okay|ok|now|yeah|so|and|then|just|please|can you|could you|i meant|hey|vexo)\b[\s,.!]*)+(?=\w)"
+_WORKSPACE = r"work ?(?:space|station)"  # Whisper often hears "workstation"
+
+_PATTERNS = [
+    (rf"(?:(?:go|switch)(?: back)?(?: to)? )?{_WORKSPACE} {_NUM}", "workspace"),
+    (rf"move (?:this|it|window|this window) (?:to )?{_WORKSPACE} {_NUM}", "move"),
+    (r"close (?:this|window|this window)", "close"),
+    (r"(?:make it |go )?full ?screen", "fullscreen"),
+    (r"focus (left|right|up|down)", "focus"),
+    (r"scroll (up|down|left|right)", "scroll"),
+    (r"(?:scroll|go) (?:to )?(?:the )?(top|bottom)(?: of (?:the |this )?page)?", "edge"),
+    (r"(?:hit )?(enter)", "press"),
+    (r"volume (up|down)", "volume"),
+    (r"(?:un)?mute(?: audio| sound)?", "volume_mute"),
+    (r"pause|resume|play", "pause"),
+    (r"stop(?: it| that| now)?(?: stop(?: it| that| now)?)*", "stop"),
+    (r"stop listening", "mute"),
+    (r"start listening", "unmute"),
+    (r"open (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "open"),
+    (r"press (.+)", "press"),
+]
+
+
+def _keys(spoken: str) -> str | None:
+    words = spoken.split()
+    mods = []
+    while words and words[0] in _MODS:
+        mods.append(_MODS[words.pop(0)])
+    key = " ".join(words)
+    key = _KEYS.get(key, _NUMBERS.get(key, key if len(key) == 1 else None))
+    return "+".join([*mods, key]) if key else None
+
+
+def match(text: str) -> Action | None:
+    """The whole sentence must be a known command; otherwise None."""
+    text = re.sub(_FILLERS, "", text.strip(), flags=re.IGNORECASE)
+    typed = re.match(r"\W*type[\s,:]+(.+)", text, re.IGNORECASE | re.DOTALL)
+    if typed:  # keep the dictated text exactly as heard
+        return Action("type", typed[1].strip())
+    said = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+    said = re.sub(r"(?: please)+$", "", said)
+    for pattern, name in _PATTERNS:
+        m = re.fullmatch(pattern, said)
+        if not m:
+            continue
+        arg = m[1] if m.lastindex else ""
+        if name in ("workspace", "move"):
+            arg = _NUMBERS.get(arg, arg)
+        elif name == "edge":
+            return Action("press", "Home" if arg == "top" else "End")
+        elif name == "focus":
+            arg = _DIRECTIONS[arg]
+        elif name == "volume":
+            arg = "5%+" if arg == "up" else "5%-"
+        elif name == "volume_mute":
+            return Action("volume", "toggle")
+        elif name == "press":
+            arg = _keys(arg)
+            if arg is None:
+                return None
+        return Action(name, arg)
+    return None
+
+
+_RUN = {
+    "workspace": lambda a: desktop.focus_workspace(int(a)),
+    "move": lambda a: desktop.move_to_workspace(int(a)),
+    "close": lambda a: desktop.close_window(),
+    "fullscreen": lambda a: desktop.fullscreen(),
+    "focus": desktop.focus_direction,
+    "scroll": lambda a: desktop.scroll_window(a),
+    "press": lambda a: desktop.press(a),
+    "type": lambda a: desktop.type_text(a),
+    "volume": lambda a: desktop.volume(a),
+    "pause": lambda a: desktop.media_pause(),
+}
+
+
+def execute(action: Action) -> bool:
+    """False means "not handled here, give it to Claude"."""
+    if action.name == "open":
+        return desktop.open_app(action.arg)
+    _RUN[action.name](action.arg)
+    return True

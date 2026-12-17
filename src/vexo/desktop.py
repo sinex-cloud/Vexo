@@ -1,0 +1,164 @@
+"""Every call that looks at or controls the desktop."""
+
+import json
+import re
+import subprocess
+import sys
+
+from vexo.apps import App, launch_app, list_apps, match_app
+from vexo.config import settings
+
+_BUTTONS = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}
+_MODIFIERS = {"ctrl": "ctrl", "shift": "shift", "alt": "alt", "super": "logo", "logo": "logo"}
+# Which command names the default app for each spoken kind.
+_DEFAULT_APPS = {
+    "browser": ["omarchy-cmd-default-browser"],
+    "terminal": ["xdg-terminal-exec", "--print-id"],
+    "files": ["xdg-mime", "query", "default", "inode/directory"],
+}
+
+
+def _run(argv: list[str], binary: bool = False):
+    return subprocess.run(argv, check=True, capture_output=True, text=not binary, timeout=15).stdout
+
+
+def dispatch(lua: str) -> None:
+    out = _run(["hyprctl", "dispatch", lua]).strip()
+    if out != "ok":
+        raise RuntimeError(f"hyprctl: {out}")
+
+
+def _monitor() -> dict:
+    monitors = json.loads(_run(["hyprctl", "monitors", "-j"]))
+    return next((m for m in monitors if m.get("focused")), monitors[0])
+
+
+def focus_workspace(n: int) -> None:
+    dispatch(f'hl.dsp.focus({{ workspace = "{int(n)}" }})')
+
+
+def move_to_workspace(n: int) -> None:
+    dispatch(f'hl.dsp.window.move({{ workspace = "{int(n)}" }})')
+
+
+def close_window() -> None:
+    dispatch("hl.dsp.window.close()")
+
+
+def fullscreen() -> None:
+    dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen" })')
+
+
+def focus_direction(d: str) -> None:
+    if d not in ("l", "r", "u", "d"):
+        raise ValueError(f"bad direction: {d}")
+    dispatch(f'hl.dsp.focus({{ direction = "{d}" }})')
+
+
+def windows() -> list[dict]:
+    return json.loads(_run(["hyprctl", "clients", "-j"]))
+
+
+def focus_window(address: str) -> None:
+    if not re.fullmatch(r"0x[0-9a-fA-F]+", address):  # it ends up inside Lua code
+        raise ValueError(f"bad window address: {address}")
+    dispatch(f'hl.dsp.focus({{ window = "address:{address}" }})')
+
+
+def move_cursor(x: int, y: int) -> None:
+    """x, y are screenshot coordinates on the focused monitor."""
+    m = _monitor()
+    dispatch(f"hl.dsp.cursor.move({{ x = {int(x) + m['x']}, y = {int(y) + m['y']} }})")
+
+
+def click(x: int, y: int, button: str = "left", count: int = 1) -> None:
+    code = _BUTTONS[button]
+    move_cursor(x, y)
+    repeat = ["--repeat", str(int(count))] if count > 1 else []
+    _run(["ydotool", "click", *repeat, code])
+
+
+def scroll(direction: str, amount: int = 5) -> None:
+    dx, dy = {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}[direction]
+    _run(["ydotool", "mousemove", "--wheel", "-x", str(dx * int(amount)), "-y", str(dy * int(amount))])
+
+
+def scroll_window(direction: str, amount: int = 5) -> None:
+    """Scroll the focused window, wherever the mouse was left."""
+    w = json.loads(_run(["hyprctl", "activewindow", "-j"]))
+    if w.get("at"):
+        cx, cy = (p + s // 2 for p, s in zip(w["at"], w["size"]))
+        dispatch(f"hl.dsp.cursor.move({{ x = {cx}, y = {cy} }})")
+    scroll(direction, amount)
+
+
+def press(keys: str) -> None:
+    """A key or chord such as "Return" or "ctrl+shift+t"."""
+    *mods, key = keys.split("+")
+    held = [_MODIFIERS[m.lower()] for m in mods]
+    argv = ["wtype"]
+    for m in held:
+        argv += ["-M", m]
+    argv += ["-k", key]
+    for m in reversed(held):
+        argv += ["-m", m]
+    _run(argv)
+
+
+def type_text(text: str) -> None:
+    _run(["wtype", "--", text])
+
+
+def volume(change: str) -> None:
+    sink = "@DEFAULT_AUDIO_SINK@"
+    if change == "toggle":
+        _run(["wpctl", "set-mute", sink, "toggle"])
+    else:
+        _run(["wpctl", "set-volume", "-l", "1.0", sink, change])
+
+
+def media_pause() -> None:
+    press("XF86AudioPlay")
+
+
+def notify(message: str) -> None:
+    # a question stays visible for as long as it can be answered
+    ms = int(settings["window"] * 1000) if "?" in message else 2500
+    if sys.stderr.isatty():  # show it in a terminal, but keep speech out of the service log
+        print(f"vexo: {message}", file=sys.stderr)
+    try:
+        _run(["notify-send", "-a", "Vexo", "-t", str(ms),
+              "-h", "string:x-canonical-private-synchronous:vexo", "--", "Vexo", message])
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"vexo: {message} (popup failed: {e})")
+
+
+def screenshot() -> bytes:
+    """JPEG of the focused monitor; one pixel is one screen coordinate."""
+    return _run(["grim", "-s", "1", "-o", _monitor()["name"], "-t", "jpeg", "-q", "70", "-"], binary=True)
+
+
+def _default_app(kind: str, apps: list[App]) -> App | None:
+    try:
+        desktop_id = _run(_DEFAULT_APPS[kind]).strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    desktop_id = desktop_id.split(":")[0]  # xdg-terminal-exec may add an action
+    return next((a for a in apps if a.desktop_id == desktop_id),
+                App(kind, desktop_id) if desktop_id else None)
+
+
+def open_app(name: str) -> bool:
+    """Focus the app if it has a window, else launch it. False if unknown."""
+    apps = list_apps()
+    key = name.strip().lower()
+    app = _default_app(key, apps) if key in _DEFAULT_APPS else match_app(key, apps, cutoff=0.8)
+    if app is None:
+        return False
+    ids = {app.desktop_id.removesuffix(".desktop").lower(), app.name.lower()}
+    for w in windows():
+        if w.get("class", "").lower() in ids:
+            focus_window(w["address"])
+            return True
+    launch_app(app)
+    return True

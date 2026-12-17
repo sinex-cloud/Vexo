@@ -1,0 +1,98 @@
+"""The "Hey Vexo" phrase, and checking it is the owner who said it."""
+
+import re
+import sys
+import urllib.request
+from difflib import SequenceMatcher
+
+import numpy as np
+
+from vexo.config import DATA_DIR, settings
+
+VOICE_FILE = DATA_DIR / "voice.npy"
+MODEL_FILE = DATA_DIR / "speaker.onnx"
+MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+             "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx")
+_LEADS = {"hey", "hay", "hei", "hi"}
+_extractor = None
+
+
+def strip_wake(text: str) -> str | None:
+    """The command after the wake phrase ("" if none), or None if not addressed."""
+    *lead, name = settings["wake"].lower().split()
+    words = list(re.finditer(r"[\w']+", text))
+    start = 0
+    if lead:
+        if not words or words[0][0].lower() not in _LEADS:
+            return None
+        start = 1
+    best, end = 0.65, None  # how close a spelling must be
+    for count in (1, 2):  # Whisper may split the name: "vex oh"
+        part = words[start:start + count]
+        if len(part) == count:
+            score = SequenceMatcher(None, "".join(w[0] for w in part).lower(), name).ratio()
+            if score > best:
+                best, end = score, part[-1].end()
+    return None if end is None else text[end:].lstrip(" ,.!?:;-")
+
+
+def _download_model() -> None:
+    if MODEL_FILE.exists():
+        return
+    print(f"Downloading the speaker model (about 26 MB) from {MODEL_URL}")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    part = MODEL_FILE.with_suffix(".part")
+    urllib.request.urlretrieve(MODEL_URL, part)
+    part.rename(MODEL_FILE)
+
+
+def embed(pcm: np.ndarray) -> np.ndarray:
+    """A fingerprint of the voice in this audio."""
+    global _extractor
+    if _extractor is None:
+        import sherpa_onnx
+
+        _download_model()
+        _extractor = sherpa_onnx.SpeakerEmbeddingExtractor(
+            sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(MODEL_FILE)))
+    stream = _extractor.create_stream()
+    stream.accept_waveform(sample_rate=16000, waveform=pcm.astype(np.float32) / 32768)
+    stream.input_finished()
+    return np.array(_extractor.compute(stream))
+
+
+def _unit(v: np.ndarray) -> np.ndarray:
+    return v / np.linalg.norm(v)
+
+
+def is_owner(pcm: np.ndarray) -> bool:
+    """True when no voice has been enrolled."""
+    if not VOICE_FILE.exists():
+        return True
+    score = float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
+    ok = score >= settings["speaker_threshold"]
+    print(f"vexo: voice match {score:.2f}{'' if ok else ' (ignored)'}", file=sys.stderr)
+    return ok
+
+
+def enroll() -> None:
+    from vexo import audio
+
+    sentences = [
+        "Hey Vexo, close this.", "Hey Vexo, open the browser.", "Hey Vexo, scroll down.",
+        "Hey Vexo, workspace three.", "Hey Vexo, what is on my screen?",
+        "Hey Vexo, reply that I will be there soon.",
+    ]
+    embed(np.zeros(16000, np.int16))  # load the model before recording starts
+    is_speech = audio.speech_detector()
+    prints = []
+    for n, sentence in enumerate(sentences, 1):
+        print(f"{n}/{len(sentences)} say: {sentence}", flush=True)
+        mic = audio.frames()
+        pcm = audio.record_utterance(mic, is_speech, wait=20, silence=0.8)
+        mic.close()
+        if pcm is None:
+            sys.exit("Heard nothing. Check the microphone and run 'vexo enroll' again.")
+        prints.append(_unit(embed(pcm)))
+    np.save(VOICE_FILE, np.mean(prints, axis=0))
+    print("Voice saved. No audio was kept.")
