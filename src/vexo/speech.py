@@ -10,17 +10,40 @@ import numpy as np
 
 from vexo.config import settings
 
-# What Whisper invents when it hears silence or noise.
+HOTWORDS = "Vexo, workspace, scroll"  # words Whisper should expect
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", "", text).lower().split())
+
+
+_words = _plain(HOTWORDS).split()
+# What Whisper invents when it hears silence or noise, or what the user says to himself.
 _JUNK = {
     "you", "thank you", "thank you very much", "thanks", "thanks for watching", "bye",
-    "byebye", "bye bye", "okay", "yeah", "so", "um", "uh", "vexo",
+    "byebye", "bye bye", "okay", "yeah", "so", "um", "uh", "vexo", "eh", "hmm", "mm", "mhm",
+    "mmhmm", "huh", "ah", "oh", "uh huh", "good", "great", "nice", "cool", "perfect", "alright",
+    "all right", "okay good", "okay great", "okay cool", "okay nice", "okay perfect",
+    *(" ".join(_words[:n]) for n in range(1, len(_words) + 1)),  # Whisper repeats its hotwords
+}
+# A sentence that ends on one of these was cut off by a pause.
+_DANGLING = {
+    "the", "a", "an", "to", "for", "with", "and", "or", "of", "at", "by", "from", "into", "then",
+    "but", "my", "your", "if", "than", "is", "are",
 }
 _model = None
 
 
+def unfinished(text: str) -> bool:
+    """True when the sentence stops where a person would still be talking."""
+    text = text.strip()
+    words = re.findall(r"[\w']+", text.lower())
+    return text.endswith(("...", "\u2026", ",")) or bool(words and words[-1] in _DANGLING)
+
+
 def clean(text: str) -> str:
     text = text.strip()
-    sentences = [" ".join(re.sub(r"[^\w\s]", "", s).lower().split()) for s in re.split(r"[.!?]+", text)]
+    sentences = [_plain(s) for s in re.split(r"[.!?]+", text)]
     if all(not s or s in _JUNK for s in sentences) or re.fullmatch(r"[\[(*].*[\])*]", text):
         return ""
     return text
@@ -28,7 +51,7 @@ def clean(text: str) -> str:
 
 def _transcribe(model, audio: np.ndarray) -> str:
     segments, _ = model.transcribe(
-        audio, language="en", beam_size=1, condition_on_previous_text=False, hotwords="Vexo, workspace, scroll"
+        audio, language="en", beam_size=1, condition_on_previous_text=False, hotwords=HOTWORDS
     )
     return " ".join(  # skip what Whisper itself doubts is speech
         s.text.strip() for s in segments if not (s.no_speech_prob > 0.6 and s.avg_logprob < -0.8))

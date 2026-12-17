@@ -27,7 +27,7 @@ class Rig:
                              notify=self.notes.append, submit=submit, clock=lambda: self.now)
 
     def hear(self, text, owner=True):
-        self.daemon.hear(text, lambda: owner)
+        self.daemon.hear(text, lambda follow_up=False: owner)
 
 
 def test_speech_without_the_phrase_is_ignored():
@@ -102,5 +102,5 @@ def test_failing_command_shows_popup():
 
     notes = []
     d = Daemon(Agent(), execute=boom, notify=notes.append, submit=lambda f: f())
-    d.hear("Hey Vexo, close this", lambda: True)
+    d.hear("Hey Vexo, close this", lambda follow_up=False: True)
     assert any("failed" in n for n in notes)

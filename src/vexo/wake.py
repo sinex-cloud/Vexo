@@ -65,13 +65,14 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / np.linalg.norm(v)
 
 
-def is_owner(pcm: np.ndarray) -> bool:
-    """True when no voice has been enrolled."""
+def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
+    """True when no voice has been enrolled. A follow-up is a sentence spoken while awake."""
     if not VOICE_FILE.exists():
         return True
     score = float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
-    ok = score >= settings["speaker_threshold"]
-    print(f"vexo: voice match {score:.2f}{'' if ok else ' (ignored)'}", file=sys.stderr)
+    ok = score >= settings["follow_up_threshold" if follow_up else "speaker_threshold"]
+    shown = "" if ok else f" (ignored) {heard!r}"
+    print(f"vexo: voice match {score:.2f}{shown}", file=sys.stderr)
     return ok
 
 
@@ -82,6 +83,7 @@ def enroll() -> None:
         "Hey Vexo, close this.", "Hey Vexo, open the browser.", "Hey Vexo, scroll down.",
         "Hey Vexo, workspace three.", "Hey Vexo, what is on my screen?",
         "Hey Vexo, reply that I will be there soon.",
+        "Scroll down.", "Go back.", "Open a new tab.", "Close this tab.",  # no wake phrase, short
     ]
     embed(np.zeros(16000, np.int16))  # load the model before recording starts
     is_speech = audio.speech_detector()

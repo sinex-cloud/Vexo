@@ -18,7 +18,7 @@ The udev rule lets any program in the `input` group simulate input. Your user
 must be in that group.
 
     uv sync
-    uv run vexo enroll      # record your voice
+    uv run vexo enroll      # record your voice (run again if it ignores you)
     uv run vexo run         # try it in a terminal, Ctrl+C to quit
 
 To start it at login:
@@ -34,6 +34,8 @@ The service expects this folder at `~/Projects/vexo-assistant`.
 | "open browser / terminal / files / an app name" | opens or focuses it |
 | "workspace three", "move this to workspace five" | workspaces |
 | "close this", "fullscreen", "focus left" | windows |
+| "go back", "go forward", "reload" | browser page |
+| "new tab", "close tab", "next tab", "previous tab" | browser tabs |
 | "scroll down", "scroll up" | scrolls |
 | "press enter", "press control T" | keys |
 | "type ..." | types the rest of the sentence |
@@ -43,7 +45,8 @@ The service expects this folder at `~/Projects/vexo-assistant`.
 | anything else | Claude does it |
 
 For 8 seconds after a command you can speak without "Hey Vexo". When Claude asks
-something, answer "yes" or "no".
+something, answer "yes" or "no". If you pause where a sentence cannot end ("search
+for ..."), it waits up to 3 seconds for the rest.
 
 ## Turn it off
 
@@ -58,10 +61,13 @@ something, answer "yes" or "no".
     window = 8.0             # seconds without the wake phrase
     silence = 0.3            # pause that ends a sentence
     speech_model = "auto"    # small.en on a GPU, base.en on the CPU
-    speaker_threshold = 0.4  # raise if other voices get through
+    continue_wait = 3.0      # wait for the rest of a sentence cut off mid-way
+    speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
+    follow_up_threshold = 0.3  # voice check while awake
     claude_model = "sonnet"
 
-`journalctl --user -u vexo -f` shows the voice match score of each wake.
+`journalctl --user -u vexo -f` shows the voice match score of each sentence, the
+text of any that were ignored, and how long Claude took.
 
 ## Privacy and limits
 

@@ -22,6 +22,11 @@ _KEYS = {
     "right": "Right", "page up": "Page_Up", "page down": "Page_Down", "home": "Home", "end": "End",
 }
 
+_SHORTCUTS = {  # spoken command -> the keys an app already binds
+    "back": "alt+Left", "forward": "alt+Right", "newtab": "ctrl+t", "closetab": "ctrl+w",
+    "nexttab": "ctrl+Page_Down", "prevtab": "ctrl+Page_Up", "reload": "F5",
+}
+
 # words people put in front of a command
 _FILLERS = r"^(?:(?:okay|ok|now|yeah|so|and|then|just|please|can you|could you|i meant|hey|vexo)\b[\s,.!]*)+(?=\w)"
 _WORKSPACE = r"work ?(?:space|station)"  # Whisper often hears "workstation"
@@ -30,6 +35,13 @@ _PATTERNS = [
     (rf"(?:(?:go|switch)(?: back)?(?: to)? )?{_WORKSPACE} {_NUM}", "workspace"),
     (rf"move (?:this|it|window|this window) (?:to )?{_WORKSPACE} {_NUM}", "move"),
     (r"close (?:this|window|this window)", "close"),
+    (r"(?:go )?back(?:(?: to)?(?: the)? previous page| one page)?", "back"),
+    (r"(?:go )?forward", "forward"),
+    (r"(?:open )?(?:a )?new tab", "newtab"),
+    (r"close (?:this |the |current )?tab", "closetab"),
+    (r"(?:go to )?(?:the )?next tab", "nexttab"),
+    (r"(?:go to )?(?:the )?previous tab", "prevtab"),
+    (r"(?:reload|refresh)(?: this| the)?(?: page)?", "reload"),
     (r"(?:make it |go )?full ?screen", "fullscreen"),
     (r"focus (left|right|up|down)", "focus"),
     (r"scroll (up|down|left|right)", "scroll"),
@@ -73,6 +85,8 @@ def match(text: str) -> Action | None:
             arg = _NUMBERS.get(arg, arg)
         elif name == "edge":
             return Action("press", "Home" if arg == "top" else "End")
+        elif name in _SHORTCUTS:
+            return Action("press", _SHORTCUTS[name])
         elif name == "focus":
             arg = _DIRECTIONS[arg]
         elif name == "volume":

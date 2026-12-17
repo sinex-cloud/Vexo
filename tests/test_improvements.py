@@ -1,0 +1,157 @@
+"""Problems found in the first real sessions."""
+
+import sys
+
+import numpy as np
+import pytest
+
+from test_daemon import Agent, Rig
+from vexo import __main__ as app
+from vexo import audio, desktop, fastlane, speech, tools, wake
+from vexo.daemon import Daemon
+
+
+# --- Whisper invents text from noise -------------------------------------------------
+
+@pytest.mark.parametrize("noise", [
+    "Vexo, workspace, scroll", "Vexo, workspace, scroll.", "Eh...", "Hmm.", "Okay, good.", "Good.",
+    "Mm-hmm.", "Okay, cool.",
+])
+def test_more_noise_inventions_are_dropped(noise):
+    assert speech.clean(noise) == ""
+
+
+def test_real_commands_with_the_same_words_survive():
+    assert speech.clean("Scroll down.") == "Scroll down."
+    assert speech.clean("Go to workspace two.") == "Go to workspace two."
+
+
+# --- sentences cut in the middle -----------------------------------------------------
+
+@pytest.mark.parametrize("text", [
+    "now open the", "to go back to", "search for", "Search for the...", "Then you use...",
+    "Remove colon and replace it with...", "Hey Vexo,",
+])
+def test_unfinished(text):
+    assert speech.unfinished(text)
+
+
+@pytest.mark.parametrize("text", ["close this", "Scroll down.", "Open the browser", "click on that", "turn it on", ""])
+def test_finished(text):
+    assert not speech.unfinished(text)
+
+
+def _listen(monkeypatch, parts):
+    """parts: (audio length, text heard so far) for each piece the microphone delivers."""
+    pieces = iter([np.zeros(n, np.int16) for n, _ in parts] + [None])
+    waits = []
+
+    def record(frames, is_speech, wait=8.0, silence=0.3, limit=30.0):
+        waits.append(wait)
+        return next(pieces)
+
+    texts = {sum(n for n, _ in parts[:i + 1]): t for i, (_, t) in enumerate(parts)}
+    monkeypatch.setattr(audio, "record_utterance", record)
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: texts.get(len(pcm), ""))
+    return waits
+
+
+def test_a_cut_sentence_is_joined_with_what_follows(monkeypatch):
+    waits = _listen(monkeypatch, [(100, "Search for"), (50, "Search for kandle charts")])
+    pcm, text = app.sentence(iter(()), None)
+    assert text == "Search for kandle charts" and len(pcm) == 150
+    assert waits == [float("inf"), 3.0]  # waits for more only after an unfinished sentence
+
+
+def test_an_unfinished_sentence_is_used_if_nothing_follows(monkeypatch):
+    _listen(monkeypatch, [(100, "Search for")])
+    assert app.sentence(iter(()), None)[1] == "Search for"
+
+
+def test_a_finished_sentence_does_not_wait(monkeypatch):
+    waits = _listen(monkeypatch, [(100, "Scroll down")])
+    assert app.sentence(iter(()), None)[1] == "Scroll down" and waits == [float("inf")]
+
+
+def test_joining_stops_after_a_few_pieces(monkeypatch):
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: "and")
+    monkeypatch.setattr(audio, "record_utterance", lambda *a, **k: np.zeros(10, np.int16))
+    pcm, _ = app.sentence(iter(()), None)
+    assert len(pcm) == 40  # first piece plus three more
+
+
+# --- voice check ---------------------------------------------------------------------
+
+def test_follow_ups_use_the_softer_voice_check(tmp_path, monkeypatch):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setitem(wake.settings, "speaker_threshold", 0.4)
+    monkeypatch.setitem(wake.settings, "follow_up_threshold", 0.3)
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([0.35, np.sqrt(1 - 0.35**2)]))
+    pcm = np.zeros(16000, np.int16)
+    assert not wake.is_owner(pcm) and wake.is_owner(pcm, follow_up=True)
+
+
+def test_ignored_speech_is_shown_so_the_threshold_can_be_judged(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([0.0, 1.0]))
+    wake.is_owner(np.zeros(16000, np.int16), heard="scroll down")
+    err = capsys.readouterr().err
+    assert "(ignored)" in err and "scroll down" in err
+
+
+def test_daemon_asks_for_the_soft_check_only_inside_the_window():
+    asked = []
+    r = Rig()
+    owner = lambda follow_up=False: asked.append(follow_up) or True
+    r.daemon.hear("Hey Vexo, close this", owner)  # wakes it
+    r.now = 3
+    r.daemon.hear("close this", owner)  # follow-up
+    r.now = 40
+    r.daemon.hear("Hey Vexo, close this", owner)  # window over
+    assert asked == [False, True, False]
+
+
+# --- speed is visible ----------------------------------------------------------------
+
+def test_claude_time_is_logged(capsys):
+    r = Rig(handled=False)
+    r.agent.ask = lambda text: setattr(r, "now", r.now + 3.2) or "done"
+    r.hear("Hey Vexo, reply to Sam")
+    assert "3.2s" in capsys.readouterr().err
+
+
+# --- common commands that no longer need Claude --------------------------------------
+
+@pytest.mark.parametrize("said,keys", [
+    ("go back", "alt+Left"), ("Go back to the previous page.", "alt+Left"), ("back", "alt+Left"),
+    ("go forward", "alt+Right"),
+    ("open a new tab", "ctrl+t"), ("new tab", "ctrl+t"),
+    ("close this tab", "ctrl+w"), ("close the tab", "ctrl+w"), ("close tab", "ctrl+w"),
+    ("next tab", "ctrl+Page_Down"), ("go to the previous tab", "ctrl+Page_Up"),
+    ("reload", "F5"), ("refresh the page", "F5"),
+])
+def test_browser_shortcuts_are_fast_commands(said, keys):
+    assert fastlane.match(said) == fastlane.Action("press", keys)
+
+
+def test_existing_commands_still_win():
+    assert fastlane.match("go back to workspace 1") == fastlane.Action("workspace", "1")
+    assert fastlane.match("close this") == fastlane.Action("close")
+    assert fastlane.match("open the browser") == fastlane.Action("open", "browser")
+
+
+# --- Claude sees what its action did -------------------------------------------------
+
+@pytest.mark.parametrize("call", [
+    lambda: tools.click(1, 2), lambda: tools.scroll("down"), lambda: tools.type_text("hi"),
+    lambda: tools.press_keys("Return"),
+])
+def test_action_tools_return_the_screen(call, monkeypatch):
+    for name in ("click", "scroll_window", "type_text", "press"):
+        monkeypatch.setattr(desktop, name, lambda *a, **k: None)
+    monkeypatch.setattr(desktop, "screenshot", lambda: b"jpeg")
+    monkeypatch.setattr(tools.time, "sleep", lambda s: None)
+    done, picture = call()
+    assert isinstance(done, str) and picture.data == b"jpeg"

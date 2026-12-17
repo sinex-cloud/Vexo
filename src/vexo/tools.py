@@ -1,10 +1,19 @@
 """The only things Claude can do: see the screen and control it. No shell, no files."""
 
+import time
+
 from mcp.server.mcpserver import Image, MCPServer
 
 from vexo import desktop
 
 server = MCPServer("vexo")
+SETTLE = 0.4  # seconds for the screen to react before it is photographed
+
+
+def _then_look(done: str) -> list:
+    """Every action answers with the screen after it, so Claude sees what happened."""
+    time.sleep(SETTLE)
+    return [done, Image(data=desktop.screenshot(), format="jpeg")]
 
 
 @server.tool()
@@ -14,32 +23,33 @@ def screenshot() -> Image:
 
 
 @server.tool()
-def click(x: int, y: int, button: str = "left", count: int = 1) -> str:
-    """Click at screenshot coordinates. button: left, right or middle. count 2 double-clicks."""
+def click(x: int, y: int, button: str = "left", count: int = 1) -> list:
+    """Click at screenshot coordinates. button: left, right or middle. count 2 double-clicks.
+    Returns the screen afterwards."""
     desktop.click(x, y, button, count)
-    return "clicked"
+    return _then_look("clicked")
 
 
 @server.tool()
-def scroll(direction: str, amount: int = 5) -> str:
-    """Scroll the focused window: up, down, left or right."""
+def scroll(direction: str, amount: int = 5) -> list:
+    """Scroll the focused window: up, down, left or right. Returns the screen afterwards."""
     desktop.scroll_window(direction, amount)
-    return "scrolled"
+    return _then_look("scrolled")
 
 
 @server.tool()
-def type_text(text: str) -> str:
-    """Type text where the cursor is."""
+def type_text(text: str) -> list:
+    """Type text where the cursor is. Returns the screen afterwards."""
     desktop.type_text(text)
-    return "typed"
+    return _then_look("typed")
 
 
 @server.tool()
-def press_keys(keys: str) -> str:
-    """Press a key or app shortcut, for example Return, ctrl+l, ctrl+shift+t.
+def press_keys(keys: str) -> list:
+    """Press a key or app shortcut, for example Return, ctrl+l, ctrl+shift+t. Returns the screen afterwards.
     Desktop (super) shortcuts do not work: use the window and workspace tools."""
     desktop.press(keys)
-    return "pressed"
+    return _then_look("pressed")
 
 
 @server.tool()

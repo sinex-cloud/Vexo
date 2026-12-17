@@ -1,5 +1,6 @@
 """What happens to each sentence that is heard."""
 
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -29,14 +30,15 @@ class Daemon:
     def _keep_open(self) -> None:
         self.open_until = self.clock() + settings["window"]
 
-    def hear(self, text: str, owner: Callable[[], bool], spoken_at: float | None = None) -> None:
+    def hear(self, text: str, owner: Callable[[bool], bool], spoken_at: float | None = None) -> None:
         spoken_at = self.clock() if spoken_at is None else spoken_at
         command = strip_wake(text)
+        follow_up = spoken_at <= self.open_until  # his voice already opened the window
         if self.busy:  # "stop" always; otherwise only fast commands, with the phrase
             action = fastlane.match(text if command is None else command)
             if action and action.name == "stop":
                 self._stop()
-            elif command and owner():
+            elif command and owner(follow_up):
                 self._handle(command)
             return
         if self.pending:
@@ -49,7 +51,7 @@ class Daemon:
             if spoken_at > self.open_until:
                 return
             command = text
-        if not owner():
+        if not owner(follow_up):
             return
         if command:
             self._handle(command)
@@ -93,7 +95,9 @@ class Daemon:
 
     def _ask(self, command: str) -> None:
         try:
+            started = self.clock()
             reply = self.agent.ask(command)
+            print(f"vexo: claude took {self.clock() - started:.1f}s", file=sys.stderr)
             if self.stopped:
                 return
             self.pending = "?" in reply

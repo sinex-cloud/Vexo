@@ -33,6 +33,27 @@ def once() -> None:
         say(text)
 
 
+def sentence(mic, is_speech):
+    """The next spoken sentence as (audio, text). One a pause cut in the middle is joined to the rest."""
+    import numpy as np
+
+    from vexo import audio, speech
+
+    pcm = audio.record_utterance(mic, is_speech, wait=float("inf"), silence=settings["silence"])
+    if pcm is None:
+        return None, ""
+    text = speech.transcribe(pcm)
+    for _ in range(3):
+        if not speech.unfinished(text):
+            break
+        more = audio.record_utterance(mic, is_speech, wait=settings["continue_wait"], silence=settings["silence"])
+        if more is None:
+            break
+        pcm = np.concatenate([pcm, more])
+        text = speech.transcribe(pcm)
+    return pcm, text
+
+
 def run() -> None:
     import numpy as np
 
@@ -52,12 +73,12 @@ def run() -> None:
     daemon.notify("Ready")
     mic = audio.frames()
     while True:
-        pcm = audio.record_utterance(mic, is_speech, wait=float("inf"), silence=settings["silence"])
+        pcm, text = sentence(mic, is_speech)
         if pcm is None:
             sys.exit("vexo: the microphone stream ended")
         spoken_at = time.monotonic() - len(pcm) / audio.RATE
-        if text := speech.transcribe(pcm):
-            daemon.hear(text, lambda: wake.is_owner(pcm), spoken_at)
+        if text:
+            daemon.hear(text, lambda follow_up=False: wake.is_owner(pcm, follow_up, text), spoken_at)
 
 
 def main(argv: list[str] | None = None) -> None:

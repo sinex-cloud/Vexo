@@ -40,7 +40,7 @@ def test_answer_spoken_before_the_question_does_not_count():
     r.hear("Hey Vexo, reply to Sam")
     r.now = 10
     jobs.pop()()  # the question arrives
-    r.daemon.hear("yeah sure", lambda: True, spoken_at=9)
+    r.daemon.hear("yeah sure", lambda follow_up=False: True, spoken_at=9)
     assert jobs == [] and r.daemon.pending
 
 
