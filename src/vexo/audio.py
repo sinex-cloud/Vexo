@@ -1,7 +1,9 @@
 """Microphone frames and finding where a sentence ends."""
 
 import math
+import queue
 import subprocess
+import threading
 from collections import deque
 from collections.abc import Callable, Iterator
 
@@ -12,14 +14,24 @@ FRAME = 1280  # 80 ms
 
 
 def frames() -> Iterator[np.ndarray]:
-    """int16 frames from the default microphone; ends if the recorder dies."""
+    """int16 frames from the default microphone; ends if the recorder dies.
+
+    Read ahead on another thread, so nothing is lost while a sentence is being transcribed."""
     proc = subprocess.Popen(
         ["pw-record", "--raw", "--rate", str(RATE), "--channels", "1", "--format", "s16", "-"],
         stdout=subprocess.PIPE,
     )
-    try:
+    ahead: queue.Queue = queue.Queue()
+
+    def read() -> None:
         while len(data := proc.stdout.read(FRAME * 2)) == FRAME * 2:
-            yield np.frombuffer(data, np.int16)
+            ahead.put(np.frombuffer(data, np.int16))
+        ahead.put(None)
+
+    threading.Thread(target=read, daemon=True).start()
+    try:
+        while (frame := ahead.get()) is not None:
+            yield frame
     finally:
         proc.kill()
         proc.wait()

@@ -30,10 +30,14 @@ class Daemon:
     def _keep_open(self) -> None:
         self.open_until = self.clock() + settings["window"]
 
+    def is_open(self) -> bool:
+        return self.clock() <= self.open_until
+
     def hear(self, text: str, owner: Callable[[bool], bool], spoken_at: float | None = None) -> None:
         spoken_at = self.clock() if spoken_at is None else spoken_at
         command = strip_wake(text)
-        follow_up = spoken_at <= self.open_until  # his voice already opened the window
+        # once awake his voice already opened the window; a yes to a question gets the strict check
+        follow_up = spoken_at <= self.open_until and not self.pending
         if self.busy:  # "stop" always; otherwise only fast commands, with the phrase
             action = fastlane.match(text if command is None else command)
             if action and action.name == "stop":

@@ -22,14 +22,14 @@ _words = _plain(HOTWORDS).split()
 _JUNK = {
     "you", "thank you", "thank you very much", "thanks", "thanks for watching", "bye",
     "byebye", "bye bye", "okay", "yeah", "so", "um", "uh", "vexo", "eh", "hmm", "mm", "mhm",
-    "mmhmm", "huh", "ah", "oh", "uh huh", "good", "great", "nice", "cool", "perfect", "alright",
-    "all right", "okay good", "okay great", "okay cool", "okay nice", "okay perfect",
+    "mmhmm", "huh", "ah", "oh", "uh huh", "good", "great", "nice", "cool", "okay good", "okay great",
+    "okay cool", "okay nice",
     *(" ".join(_words[:n]) for n in range(1, len(_words) + 1)),  # Whisper repeats its hotwords
 }
 # A sentence that ends on one of these was cut off by a pause.
 _DANGLING = {
-    "the", "a", "an", "to", "for", "with", "and", "or", "of", "at", "by", "from", "into", "then",
-    "but", "my", "your", "if", "than", "is", "are",
+    "the", "a", "an", "to", "for", "with", "and", "or", "of", "by", "from", "into", "then",
+    "but", "my", "your", "if", "than",
 }
 _model = None
 

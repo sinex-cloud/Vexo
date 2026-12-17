@@ -22,7 +22,8 @@ _KEYS = {
     "right": "Right", "page up": "Page_Up", "page down": "Page_Down", "home": "Home", "end": "End",
 }
 
-_SHORTCUTS = {  # spoken command -> the keys an app already binds
+_BROWSERS = ("chrom", "brave", "firefox", "zen", "vivaldi", "librewolf", "opera", "edge", "helium")
+_SHORTCUTS = {  # spoken command -> the keys a browser binds
     "back": "alt+Left", "forward": "alt+Right", "newtab": "ctrl+t", "closetab": "ctrl+w",
     "nexttab": "ctrl+Page_Down", "prevtab": "ctrl+Page_Up", "reload": "F5",
 }
@@ -86,7 +87,7 @@ def match(text: str) -> Action | None:
         elif name == "edge":
             return Action("press", "Home" if arg == "top" else "End")
         elif name in _SHORTCUTS:
-            return Action("press", _SHORTCUTS[name])
+            return Action("browser", _SHORTCUTS[name])
         elif name == "focus":
             arg = _DIRECTIONS[arg]
         elif name == "volume":
@@ -119,5 +120,10 @@ def execute(action: Action) -> bool:
     """False means "not handled here, give it to Claude"."""
     if action.name == "open":
         return desktop.open_app(action.arg)
+    if action.name == "browser":  # in a terminal or editor the same keys do something else
+        if not any(b in desktop.active_class().lower() for b in _BROWSERS):
+            return False
+        desktop.press(action.arg)
+        return True
     _RUN[action.name](action.arg)
     return True

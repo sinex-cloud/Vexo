@@ -1,6 +1,8 @@
 """Problems found in the first real sessions."""
 
-import sys
+import io
+import time
+import types
 
 import numpy as np
 import pytest
@@ -58,7 +60,7 @@ def _listen(monkeypatch, parts):
 
 def test_a_cut_sentence_is_joined_with_what_follows(monkeypatch):
     waits = _listen(monkeypatch, [(100, "Search for"), (50, "Search for kandle charts")])
-    pcm, text = app.sentence(iter(()), None)
+    pcm, text, _ = app.sentence(iter(()), None)
     assert text == "Search for kandle charts" and len(pcm) == 150
     assert waits == [float("inf"), 3.0]  # waits for more only after an unfinished sentence
 
@@ -76,7 +78,7 @@ def test_a_finished_sentence_does_not_wait(monkeypatch):
 def test_joining_stops_after_a_few_pieces(monkeypatch):
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "and")
     monkeypatch.setattr(audio, "record_utterance", lambda *a, **k: np.zeros(10, np.int16))
-    pcm, _ = app.sentence(iter(()), None)
+    pcm, _, _ = app.sentence(iter(()), None)
     assert len(pcm) == 40  # first piece plus three more
 
 
@@ -133,7 +135,7 @@ def test_claude_time_is_logged(capsys):
     ("reload", "F5"), ("refresh the page", "F5"),
 ])
 def test_browser_shortcuts_are_fast_commands(said, keys):
-    assert fastlane.match(said) == fastlane.Action("press", keys)
+    assert fastlane.match(said) == fastlane.Action("browser", keys)
 
 
 def test_existing_commands_still_win():
@@ -155,3 +157,76 @@ def test_action_tools_return_the_screen(call, monkeypatch):
     monkeypatch.setattr(tools.time, "sleep", lambda s: None)
     done, picture = call()
     assert isinstance(done, str) and picture.data == b"jpeg"
+
+
+# --- found by the independent review -------------------------------------------------
+
+def test_spoken_at_is_when_the_first_piece_was_heard(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(app, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    pieces = iter([np.zeros(16000, np.int16), np.zeros(16000, np.int16)])
+
+    def record(*a, **k):
+        piece = next(pieces)
+        now[0] += 5  # the pause and the second piece take time
+        return piece
+
+    monkeypatch.setattr(audio, "record_utterance", record)
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: "search for" if len(pcm) == 16000 else "search for cats")
+    _, text, spoken_at = app.sentence(iter(()), None)
+    assert text == "search for cats" and spoken_at == 104.0  # 1 s of speech ending when the first piece was recorded, not later
+
+
+def test_background_speech_is_not_held_back_to_wait_for_more(monkeypatch):
+    waits = _listen(monkeypatch, [(100, "and then the")])
+    assert app.sentence(iter(()), None, may_join=lambda text: False)[1] == "and then the"
+    assert waits == [float("inf")]
+
+
+def test_only_speech_meant_for_vexo_is_joined():
+    r = Rig()
+    assert not r.daemon.is_open()
+    r.hear("Hey Vexo, scroll down")
+    assert r.daemon.is_open()
+    r.now = 30
+    assert not r.daemon.is_open()
+
+
+def test_answers_to_a_question_get_the_strict_voice_check():
+    asked = []
+    r = Rig("Send it?")
+    owner = lambda follow_up=False: asked.append(follow_up) or True
+    r.daemon.hear("Hey Vexo, reply to Sam", owner)
+    r.now = 2
+    r.daemon.hear("yes", owner)
+    assert asked == [False, False]
+
+
+@pytest.mark.parametrize("word", ["Alright.", "All right.", "Perfect."])
+def test_confirmation_words_are_not_filtered(word):
+    assert speech.clean(word) == word
+
+
+@pytest.mark.parametrize("text", ["what are you looking at", "what is this", "what is it"])
+def test_questions_ending_in_ordinary_words_are_finished(text):
+    assert not speech.unfinished(text)
+
+
+def test_microphone_is_read_ahead_so_transcribing_loses_nothing(monkeypatch):
+    stdout = io.BytesIO(bytes(audio.FRAME * 2 * 5))
+    proc = types.SimpleNamespace(stdout=stdout, kill=lambda: None, wait=lambda: None)
+    monkeypatch.setattr(audio.subprocess, "Popen", lambda *a, **k: proc)
+    mic = audio.frames()
+    next(mic)
+    time.sleep(0.2)  # the consumer is busy; the reader must keep going
+    assert stdout.tell() == audio.FRAME * 2 * 5
+    assert len(list(mic)) == 4
+
+
+@pytest.mark.parametrize("window,pressed", [("chromium", True), ("brave-browser", True), ("com.mitchellh.ghostty", False)])
+def test_browser_shortcuts_only_go_to_browsers(window, pressed, monkeypatch):
+    sent = []
+    monkeypatch.setattr(desktop, "active_class", lambda: window)
+    monkeypatch.setattr(desktop, "press", sent.append)
+    assert fastlane.execute(fastlane.Action("browser", "ctrl+w")) is pressed
+    assert sent == (["ctrl+w"] if pressed else [])

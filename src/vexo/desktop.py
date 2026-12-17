@@ -59,6 +59,11 @@ def windows() -> list[dict]:
     return json.loads(_run(["hyprctl", "clients", "-j"]))
 
 
+def active_class() -> str:
+    """The app class of the focused window ("" if none)."""
+    return json.loads(_run(["hyprctl", "activewindow", "-j"])).get("class", "")
+
+
 def focus_window(address: str) -> None:
     if not re.fullmatch(r"0x[0-9a-fA-F]+", address):  # it ends up inside Lua code
         raise ValueError(f"bad window address: {address}")
