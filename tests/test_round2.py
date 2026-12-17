@@ -244,3 +244,34 @@ def test_claude_reply_logs_time_since_you_stopped(capsys):
     r.now = 10.0
     r.daemon.hear("Hey Vexo, find the video", lambda follow_up=False: True, 8.0, ended_at=8.5)
     assert "4.7s since you stopped" in capsys.readouterr().err
+
+
+def test_end_of_speech_moves_when_you_go_on(monkeypatch):
+    now = [10.0]
+    monkeypatch.setattr(app, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    pieces = iter([np.zeros(16000, np.int16), np.zeros(16000, np.int16), None])
+
+    def record(*a, **k):
+        piece = next(pieces)
+        now[0] += 2.5  # time passes while it listens
+        return piece
+
+    monkeypatch.setattr(audio, "record_utterance", record)
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: "find the video")
+    heard = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
+    assert heard.ended_at == 15.0  # right after the second piece, not the first or the waiting at the end
+
+
+# --- why was I not heard? ------------------------------------------------------------
+
+def test_speech_without_the_wake_phrase_is_shown_when_recording(capsys):
+    r = Rig()
+    r.daemon.verbose = True
+    r.hear("hey necks open the browser")
+    assert "not for me: 'hey necks open the browser'" in capsys.readouterr().err
+
+
+def test_it_stays_quiet_otherwise(capsys):
+    r = Rig()
+    r.hear("hey necks open the browser")
+    assert capsys.readouterr().err == ""

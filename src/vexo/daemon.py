@@ -20,9 +20,10 @@ def _in_background(job: Callable[[], None]) -> None:
 
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
-                 submit=_in_background, clock=time.monotonic, timer=threading.Timer):
+                 submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False):
         self.agent, self.execute, self.notify = agent, execute, notify
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
+        self.verbose = verbose  # show speech that was ignored for lack of the wake phrase
         self._ended_at = None  # when the sentence being handled stopped, for the timing log
         self.muted = self.busy = self.pending = self.stopped = False
         self.open_until = float("-inf")  # until then no wake phrase is needed
@@ -70,6 +71,8 @@ class Daemon:
                 self.agent.reset()
         if command is None:
             if spoken_at > self.open_until:
+                if self.verbose:
+                    print(f"vexo: not for me: {text!r}", file=sys.stderr)
                 return
             command = text
         if not owner(follow_up):

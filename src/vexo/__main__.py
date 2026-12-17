@@ -76,6 +76,7 @@ def sentence(mic, is_speech, wait_for_more=None):
         more = audio.record_utterance(mic, is_speech, wait=wait, silence=settings["silence"])
         if more is None:
             break
+        ended_at = time.monotonic()  # you went on: this is where you stopped
         pcm = np.concatenate([pcm, more])
         text = speech.transcribe(pcm)
     return Heard(pcm, text, spoken_at, ended_at)
@@ -91,7 +92,7 @@ def run(record: bool = False) -> None:
     speech.load()
     is_speech = audio.speech_detector()
     agent = Claude()
-    daemon = Daemon(agent)
+    daemon = Daemon(agent, verbose=record)
     agent.warm_up(daemon.notify)  # so the first request does not wait for it
     if wake.VOICE_FILE.exists():
         wake.embed(np.zeros(16000, np.int16))  # load now, not on first use
