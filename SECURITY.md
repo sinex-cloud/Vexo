@@ -14,7 +14,7 @@ Use GitHub's "Report a vulnerability" (private security advisory) on this reposi
 
 ## What is enforced in code, and what is only a request to the AI
 Enforced in code (the AI cannot get around these by wording):
-- Closing a window and the close or delete shortcuts (`ctrl+w`, `ctrl+q`, `alt+F4`, `Delete`, in any modifier order) need your "yes" to a question, once per action, for 60 seconds, and only for the window that was focused when you said it.
+- Closing a window and the close or delete shortcuts (`ctrl+w`, `ctrl+q`, `alt+F4`, `Delete`, in any modifier order) need your "yes" to a question, once per action, for 60 seconds, only for the window that was focused when you said it, and only if the question named the action (close, delete, run ...).
 - Pressing Return (or ctrl+j, ctrl+m) in a terminal, or typing a newline there, needs your yes the same way (setting `confirm_terminal_commands`).
 - The AI has no shell and no file tools: the Claude adapter starts `claude` with its built-in tools off and only Vexo's tools allowed. The OpenAI-compatible adapter offers the same tools and no others.
 - One tool call clicks at most 3 times, scrolls 50 steps and types 2000 characters. Workspace numbers are limited to 1 to 10.
