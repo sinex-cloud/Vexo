@@ -198,7 +198,7 @@ class Daemon:
             self.notify(reply)
         except AgentError as e:
             if gen == self.gen:
-                self.notify(f"Claude is unavailable: {e}")
+                self.notify(f"The assistant is unavailable: {e}")
         finally:
             if gen == self.gen:
                 if not ignored:

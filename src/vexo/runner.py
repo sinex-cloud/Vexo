@@ -117,14 +117,13 @@ def run(record: bool = False) -> None:
 def _listen(record: bool) -> None:
     import numpy as np
 
-    from vexo import audio, speech, status, wake
-    from vexo.agent import Claude
+    from vexo import audio, providers, speech, status, wake
     from vexo.daemon import Daemon
     from vexo.log import log
 
     speech.load()
     is_speech = audio.speech_detector()
-    agent = Claude()
+    agent = providers.create()
     agent.on_step = lambda text: status._safely(status.step, text)
     if settings["attach_screen"]:
         agent.look = desktop.look

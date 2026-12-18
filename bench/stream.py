@@ -9,8 +9,8 @@ import json
 import subprocess
 import time
 
-from vexo.agent import command, environment
 from vexo.config import DATA_DIR
+from vexo.providers.claude_cli import command, environment
 
 REQUEST = "List the open windows, then take a screenshot, then say done in one word."
 

@@ -29,10 +29,15 @@ _DEFAULTS = {
     "follow_up_threshold": 0.3,  # voice check once awake; your voice already opened the window
     "show_heard": False,  # a popup with what it heard, for every command (the overlay shows its state)
     "popups": False,  # also send replies as desktop popups; the overlay shows them already
+    "provider": "claude",  # which AI model does the work: "claude" (your Claude plan) or "openai" (any OpenAI-compatible API)
     "claude_model": "sonnet",
+    "openai_base_url": "https://api.openai.com/v1",  # OpenRouter: https://openrouter.ai/api/v1, Ollama: http://localhost:11434/v1
+    "openai_model": "",  # the model name your service uses, for example gpt-4o-mini or llama3.2-vision
+    "openai_key_env": "OPENAI_API_KEY",  # the NAME of the environment variable that holds the key (never put the key here)
+    "openai_vision": True,  # send screenshots to the model; turn off for models that cannot read images
     "attach_screen": False,  # send a screenshot and the window list with each request (saves one model turn)
 }
-_CHOICES = {"speech_device": ("auto", "cuda", "cpu")}
+_CHOICES = {"speech_device": ("auto", "cuda", "cpu"), "provider": ("claude", "openai")}
 _SECONDS = ("window", "ask_window", "silence", "continue_wait", "hold")  # must be zero or more
 _SCORES = ("speaker_threshold", "follow_up_threshold")  # voice match scores run from -1 to 1
 

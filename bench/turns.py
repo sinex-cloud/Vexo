@@ -9,8 +9,8 @@ import statistics
 import sys
 
 from vexo import desktop
-from vexo.agent import Claude, command
 from vexo.config import settings
+from vexo.providers.claude_cli import Claude, command
 
 QUESTIONS = [
     "Which app is in the foreground? Answer in three words.",

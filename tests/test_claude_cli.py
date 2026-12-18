@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from vexo import agent
-from vexo.agent import Claude, command, environment, step_text
 from vexo.config import settings
 from vexo.daemon import AgentError
+from vexo.providers import base, claude_cli
+from vexo.providers.base import step_text
+from vexo.providers.claude_cli import Claude, command, environment
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_claude.py"))]
 
@@ -24,7 +25,7 @@ def test_keeps_one_process():
 
 
 def test_starts_fresh_after_many_turns(monkeypatch):
-    monkeypatch.setattr(agent, "MAX_TURNS", 2)
+    monkeypatch.setattr(claude_cli, "MAX_TURNS", 2)
     c = Claude(FAKE)
     c.ask("a")
     pid = c.proc.pid
@@ -82,13 +83,13 @@ def test_the_agent_reports_each_tool_call_while_it_works():
 
 def test_your_instructions_join_the_prompt(tmp_path, monkeypatch):
     rules = tmp_path / "instructions.txt"
-    monkeypatch.setattr(agent, "INSTRUCTIONS_FILE", rules)
-    assert agent.instructions() == ""  # no file: nothing added
+    monkeypatch.setattr(base, "INSTRUCTIONS_FILE", rules)
+    assert base.instructions() == ""  # no file: nothing added
     rules.write_text("My browser is Zen.\n")
-    assert "My browser is Zen." in agent.instructions()
-    assert "My browser is Zen." in agent.command()[-1]
+    assert "My browser is Zen." in base.instructions()
+    assert "My browser is Zen." in claude_cli.command()[-1]
     rules.write_text("x" * 5000)
-    assert len(agent.instructions()) < 2200
+    assert len(base.instructions()) < 2200
 
 
 def test_without_a_look_the_request_is_plain_text():
