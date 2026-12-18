@@ -172,7 +172,7 @@ Make a phrase run any program, instantly and with no AI. Put them in `~/.config/
 
 Then say "Hey Vexo, lock the screen". The text form is split into words like a shell would, but no shell runs it (no pipes, no `&&`, no `$VARIABLES`):
 use a list, or a small script, for anything more. Your commands win over the built-in ones with the same words, except "stop", "sleep" and the other ways
-of telling Vexo you are done. A mistake in one entry skips that entry and shows in `vexo config` and `vexo doctor`. A file that other users can write to is refused, because these programs run as you. Restart Vexo after you edit the file.
+of telling Vexo you are done. A mistake in one entry skips that entry and shows in `vexo config` and `vexo doctor`. A file that other users can write to is refused, because these programs run as you. Check a phrase without running anything: `vexo say --dry-run lock the screen`. Restart Vexo after you edit the file.
 
 ## Vexo learns
 
@@ -253,7 +253,8 @@ so keep it away from anything you would not let a stranger type.
 - [x] Your own voice commands (`commands.toml`)
 - [x] Sway support (built and tested on a headless Sway, not yet on a real session)
 - [ ] AUR package
-- [ ] More locks (sending, paying), a dry-run mode that only says what it would do
+- [x] `vexo say --dry-run` shows what a fast command would do
+- [ ] More locks (sending, paying)
 - [ ] Codex, Copilot and Gemini adapters
 - [ ] X11, niri, then GNOME and KDE (see [adding a compositor](docs/adding-a-compositor.md))
 - [ ] A real demo video

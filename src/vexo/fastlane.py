@@ -82,6 +82,11 @@ _CUSTOM, _custom_problems = commands.load(reserved=reserved)  # your own command
 config.problems.extend(_custom_problems)
 
 
+def custom_command(phrase: str) -> list[str]:
+    """The program one of your own commands runs."""
+    return _CUSTOM.get(phrase, [])
+
+
 def _keys(spoken: str) -> str | None:
     words = spoken.split()
     mods = []

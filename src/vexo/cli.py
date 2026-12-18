@@ -4,6 +4,7 @@ The always-on listening loop is in runner.py."""
 
 import argparse
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -13,9 +14,12 @@ from vexo import fastlane
 from vexo.config import settings
 
 
-def cmd_say(text: str) -> None:
+def cmd_say(text: str, dry_run: bool = False) -> None:
     action = fastlane.match(text)
-    if action is None or action.name in ("stop", "mute", "unmute") or not fastlane.execute(action):
+    if dry_run and action is not None and action.name not in ("stop", "mute", "unmute"):
+        program = f" ({shlex.join(fastlane.custom_command(action.arg))})" if action.name == "custom" else ""
+        print(f"would run: {action.name} {action.arg}".rstrip() + program)
+    elif action is None or action.name in ("stop", "mute", "unmute") or dry_run or not fastlane.execute(action):
         print(f"not a fast command: {text!r}")
     else:
         print(f"done: {action.name} {action.arg}".rstrip())
@@ -131,7 +135,9 @@ def main(argv: list[str] | None = None) -> None:
     dl = sub.add_parser("download-models", help="download the speech and voice-check models (asks first)")
     dl.add_argument("--yes", action="store_true", help="do not ask")
     sub.add_parser("setup", help="first run: check everything, record your voice, start at login")
-    sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
+    say = sub.add_parser("say", help="run one fast command from text")
+    say.add_argument("--dry-run", action="store_true", help="only show what it would run")
+    say.add_argument("text", nargs="+")
     sub.add_parser("once", help="listen for one sentence and run it")
     sub.add_parser("enroll", help="record your voice for the voice check")
     sub.add_parser("stop", help="tell the running Vexo to stop and sleep (bind it to a key)")
@@ -180,7 +186,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.cmd == "setup":
         cmd_setup()
     elif args.cmd == "say":
-        cmd_say(" ".join(args.text))
+        cmd_say(" ".join(args.text), args.dry_run)
     elif args.cmd == "once":
         cmd_listen_once()
     elif args.cmd == "stop":

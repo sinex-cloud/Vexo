@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- `vexo say --dry-run "..."` shows what a fast command (or one of your own) would run, and runs nothing.
 - Safety: a "yes" only unlocks closing, deleting or running a command when the AI's question named that action (close, delete, run ...). A yes to "Shall I continue?" no longer counts as permission for something else a moment later.
 - One failed sentence (a transcription, voice-check or command error) is logged and listening goes on; only ten failures in a row stop the service, so systemd restarts it fresh.
 - Your own voice commands: `~/.config/vexo/commands.toml` maps a phrase to a program, run instantly with no AI and no shell. "stop", "sleep" and the other done-phrases cannot be taken over.

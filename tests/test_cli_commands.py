@@ -138,3 +138,22 @@ def runner_module():
     from vexo import runner
 
     return runner
+
+
+def test_say_dry_run_shows_what_would_happen_and_does_nothing(monkeypatch, capsys):
+    monkeypatch.setattr(fastlane, "execute", lambda action: pytest.fail("a dry run must not run anything"))
+    cli.main(["say", "--dry-run", "workspace", "two"])
+    assert capsys.readouterr().out.strip() == "would run: workspace 2"
+
+
+def test_say_dry_run_of_something_for_the_ai_says_so(monkeypatch, capsys):
+    monkeypatch.setattr(fastlane, "execute", lambda action: pytest.fail("a dry run must not run anything"))
+    cli.main(["say", "--dry-run", "write", "me", "a", "poem"])
+    assert "not a fast command" in capsys.readouterr().out
+
+
+def test_say_dry_run_of_your_own_command_shows_the_program(monkeypatch, capsys):
+    monkeypatch.setattr(fastlane, "_CUSTOM", {"lock the screen": ["loginctl", "lock-session"]})
+    monkeypatch.setattr(fastlane, "execute", lambda action: pytest.fail("a dry run must not run anything"))
+    cli.main(["say", "--dry-run", "lock", "the", "screen"])
+    assert capsys.readouterr().out.strip() == "would run: custom lock the screen (loginctl lock-session)"
