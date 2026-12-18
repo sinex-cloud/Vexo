@@ -2,12 +2,19 @@
 # Installs the `vexo` command with uv. It never uses sudo and never installs system packages:
 # it only tells you which ones are missing. Run `vexo setup` afterwards.
 #   ./install.sh            install from GitHub
-#   ./install.sh --dry-run  show what it would do, change nothing
+#   ./install.sh --gpu      also install the NVIDIA libraries for fast speech (about 2 GB)
+#   ./install.sh --dry-run  show what it would do, change nothing (combine with --gpu if you like)
 set -euo pipefail
 
 SOURCE="git+https://github.com/sinex-cloud/Vexo"
 DRY=0
-[ "${1:-}" = "--dry-run" ] && DRY=1
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) DRY=1 ;;
+        --gpu) SOURCE="vexo-assistant[gpu] @ $SOURCE" ;;
+        *) echo "vexo: unknown option $arg" >&2; exit 2 ;;
+    esac
+done
 
 if ! command -v uv >/dev/null 2>&1; then
     echo "vexo: uv is not installed. Get it from https://docs.astral.sh/uv/ and run this again." >&2

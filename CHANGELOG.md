@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- `./install.sh --gpu` installs the NVIDIA libraries too (about 2 GB); without it speech runs on the CPU. The install from GitHub and the first-run model download were run for real from a clean folder.
 - New local commands (no AI, no tokens): "zoom in", "zoom out", "reset zoom", "volume 40", "switch to Firefox" (focuses an open app, never launches one), "take a screenshot", and instant answers to "what time is it", "what's the date" and "battery level".
 - Faster: the wait after a sentence meant for the AI (`hold`) is now 0.5 s, down from 1.0 s. In real use, 1.1 s of the 3.2 s median between you stopping and the AI answering was this wait. If Vexo cuts you off in the middle of a long sentence, set `hold = 1.0`.
 - Fix: a "yes" to a close question no longer needs repeating. Focus follows the mouse, so the AI focuses the window after you answer; the yes used to be good only for the window focused when you said it, so the close was refused and the question came back. A yes now also covers a window whose app or title the question named. More ways to say yes count: "close it", "delete that", "of course", "absolutely".

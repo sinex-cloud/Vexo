@@ -51,3 +51,13 @@ def test_sway_is_as_good_as_hyprland_for_the_install_check(tmp_path):
 def test_a_machine_with_no_supported_compositor_is_told_so(tmp_path):
     _bin(tmp_path, *CORE)
     assert "hyprctl or swaymsg" in _dry_run(tmp_path)
+
+
+def test_the_gpu_option_installs_with_the_nvidia_libraries(tmp_path):
+    uv = tmp_path / "uv"
+    uv.write_text("#!/bin/sh\nexit 9\n")
+    uv.chmod(0o755)
+    done = subprocess.run(["bash", str(SCRIPT), "--gpu", "--dry-run"], capture_output=True, text=True,
+                          env={"PATH": f"{tmp_path}:/usr/bin:/bin"})
+    assert done.returncode == 0
+    assert 'would run: uv tool install vexo-assistant[gpu] @ git+https://github.com/sinex-cloud/Vexo' in done.stdout
