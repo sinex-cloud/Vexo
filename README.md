@@ -30,16 +30,24 @@
 
 ## Why Vexo
 
-|  |  |  |
-|---|---|---|
-| ⚡ **Instant basics**<br>"Workspace three", "volume up", "new tab", "scroll down" run in about 0.2 s. No AI, no waiting, no cost. | 🔐 **Only your voice wakes it**<br>A voice check (on your laptop) ignores the TV, the call and the person next to you. | 🧠 **Your choice of AI**<br>Claude through your Claude plan, or any OpenAI-compatible service: OpenAI, OpenRouter, Ollama, LM Studio. |
-| 👀 **It sees and acts**<br>For anything else it looks at the screen, then clicks, types and switches windows for you. | 🗣️ **Steer it while it works**<br>Say "Hey Vexo, no, do it differently" and the new request replaces the old one. | 🛡️ **Speech stays home**<br>Your audio is turned into text on your laptop. Only text for the AI leaves it. No telemetry. |
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>⚡ Instant basics</b><br>"Workspace three", "volume up", "new tab", "scroll down" run in about 0.2 s. No AI, no waiting, no cost.</td>
+    <td width="33%" valign="top"><b>🔐 Only your voice wakes it</b><br>A voice check (on your laptop) ignores the TV, the call and the person next to you.</td>
+    <td width="33%" valign="top"><b>🧠 Your choice of AI</b><br>Claude through your Claude plan, or any OpenAI-compatible service: OpenAI, OpenRouter, Ollama, LM Studio.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>👀 It sees and acts</b><br>For anything else it looks at the screen, then clicks, types and switches windows for you.</td>
+    <td width="33%" valign="top"><b>🗣️ Steer it while it works</b><br>Say "Hey Vexo, no, do it differently" and the new request replaces the old one.</td>
+    <td width="33%" valign="top"><b>🛡️ Speech stays home</b><br>Your audio is turned into text on your laptop. Only text for the AI leaves it. No telemetry.</td>
+  </tr>
+</table>
 
 ## How it works
 
 ```mermaid
-flowchart LR
-    mic(["🎙️ Microphone"]) --> vad["Speech<br>detection"] --> stt["Speech to text<br><i>on your laptop</i>"]
+flowchart TD
+    mic(["🎙️ Microphone"]) --> stt["Speech to text<br><i>on your laptop</i>"]
     stt --> wake{"Wake phrase<br>and your voice?"}
     wake -- "no" --> ignored(["ignored"])
     wake -- "yes" --> brain["Daemon<br><i>wake · sleep · ask · stop · steer</i>"]
@@ -48,12 +56,12 @@ flowchart LR
     ai --> tools["Tools<br><i>screenshot · click · type · keys · windows</i>"]
     fast --> desk(["🖥️ Your Hyprland desktop"])
     tools --> desk
-    brain -.-> v(["the V overlay"])
+    brain -.-> v(["the V overlay shows the state"])
 
     classDef local fill:#12131f,stroke:#35e0d0,color:#eceefa
     classDef model fill:#12131f,stroke:#8a6bff,color:#eceefa
     classDef out fill:#12131f,stroke:#ff6f91,color:#eceefa
-    class mic,vad,stt,wake,brain,fast,ignored local
+    class mic,stt,wake,brain,fast,ignored local
     class ai,tools model
     class desk,v out
 ```
