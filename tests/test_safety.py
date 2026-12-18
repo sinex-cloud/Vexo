@@ -7,7 +7,8 @@ from vexo import safety, tools
 
 
 @pytest.mark.parametrize("text,yes", [
-    ("yes", True), ("Yes, close it", True), ("yeah", True), ("go ahead", True), ("okay!", True),
+    ("yes", True), ("Yes, close it", True), ("close it", True), ("Delete that.", True), ("of course", True),
+    ("absolutely", True), ("affirmative", True), ("definitely", True), ("yeah", True), ("go ahead", True), ("okay!", True),
     ("no", False), ("no, don't", False), ("maybe later", False), ("yesterday I closed it", False), ("", False)])
 def test_what_counts_as_a_yes(text, yes):
     assert safety.is_yes(text) is yes
@@ -134,3 +135,28 @@ def test_a_yes_to_a_terminal_question_unlocks_it():
     jobs.pop()()
     r.hear("yes")
     assert safety.approval_file().exists()
+
+
+def test_a_yes_to_a_question_that_names_the_window_survives_the_focus_moving():
+    # focus follows the mouse: the AI focuses the window it asked about, so it is not the one focused at "yes"
+    safety.approve(window="0xaa", question="Close the Files window?")
+    assert safety.consume(window="0xbb", about="org.gnome.Nautilus Files") is True
+
+
+def test_a_yes_does_not_cover_a_window_the_question_never_named():
+    safety.approve(window="0xaa", question="Close the Files window?")
+    assert safety.consume(window="0xbb", about="brave-browser Inbox - Brave") is False
+
+
+def test_filler_and_tiny_words_never_make_a_match():
+    safety.approve(window="0xaa", question="Close the window? It is on my pc.")
+    assert safety.consume(window="0xbb", about="firefox the window of pc") is False
+
+
+def test_a_question_naming_the_app_lets_its_window_close(monkeypatch):
+    closed = []
+    monkeypatch.setattr(tools.desktop, "close_window", lambda: closed.append(1))
+    monkeypatch.setattr(tools.desktop, "active_address", lambda: "0xbb")
+    monkeypatch.setattr(tools.desktop, "active_text", lambda: "brave-browser Inbox - Brave")
+    safety.approve(window="0xaa", question="Close Brave, the tab 'Inbox'?")
+    assert tools.close_window() == "closed" and closed == [1]

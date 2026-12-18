@@ -20,7 +20,9 @@ def _runs_a_command(keys: str) -> bool:
 
 def _command_needs_a_yes(what: str) -> list | None:
     """In a terminal the AI may type, but running what it typed needs your yes (unless you turned the lock off)."""
-    if settings["confirm_terminal_commands"] and desktop.in_terminal() and not safety.consume(window=desktop.active_address()):
+    if not (settings["confirm_terminal_commands"] and desktop.in_terminal()):
+        return None
+    if not safety.consume(window=desktop.active_address(), about=desktop.active_text()):
         return [safety.blocked(what)]
     return None
 
@@ -68,7 +70,7 @@ def press_keys(keys: str) -> list:
     """Press a key or app shortcut, for example Return, ctrl+l, ctrl+shift+t. Returns the screen afterwards.
     Desktop (super) shortcuts do not work: use the window and workspace tools.
     Shortcuts that close or delete need the user's yes first, and so does Return in a terminal."""
-    if safety.risky_keys(keys) and not safety.consume(window=desktop.active_address()):
+    if safety.risky_keys(keys) and not safety.consume(window=desktop.active_address(), about=desktop.active_text()):
         return [safety.blocked(f"pressing {keys}")]
     if _runs_a_command(keys) and (stopped := _command_needs_a_yes("running a command in the terminal")):
         return stopped
@@ -111,7 +113,7 @@ def move_window_to_workspace(number: int) -> str:
 @server.tool()
 def close_window() -> str:
     """Close the focused window. Needs the user's yes first."""
-    if not safety.consume(window=desktop.active_address()):
+    if not safety.consume(window=desktop.active_address(), about=desktop.active_text()):
         return safety.blocked("closing the window")
     desktop.close_window()
     return "closed"

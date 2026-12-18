@@ -273,7 +273,7 @@ Looking at the screen uses more of them than plain questions do.
 Hyprland is done and Sway is built but new. X11 is next, then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
 
 **Can it do something dangerous?** It can click and type like you can. Closing a window and the close and delete shortcuts (`ctrl+w`, `alt+F4`, `Delete` ...)
-are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it, and only when the AI's question named the action ("Close the Files window?").
+are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it or that the question named, and only when the AI's question named the action ("Close the Files window?").
 The same goes for pressing Return in a terminal, so the AI can type a command but not run it without your yes (turn this off with `confirm_terminal_commands = false`). Sending, paying and installing are not locked yet:
 Vexo cannot tell from a click or a key what will be sent, so for those the AI is only told to ask first.
 

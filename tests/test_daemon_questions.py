@@ -102,3 +102,16 @@ def test_your_yes_is_recorded_for_the_window_that_is_focused_when_you_say_it(mon
     r.now = 2
     r.hear("yes")
     assert safety.consume(window="0xbb") is False  # recorded for 0xaa, so it does not close 0xbb
+
+
+def test_your_yes_also_records_the_question_it_answered(monkeypatch):
+    import json
+
+    from vexo import desktop, safety
+
+    monkeypatch.setattr(desktop, "active_address", lambda: "0xaa")
+    r = DaemonRig("Close the Files window?")
+    r.hear("Hey Vexo, get rid of this window")
+    r.now = 2
+    r.hear("yes")
+    assert json.loads(safety.approval_file().read_text())["question"] == "Close the Files window?"

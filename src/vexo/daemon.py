@@ -215,7 +215,7 @@ class Daemon:
                 self.notify(f"That failed: {e}")
                 return
         if self.pending and safety.is_yes(command) and safety.question_unlocks(self.question):  # unlocks an irreversible action
-            safety.approve(window=desktop.active_address())
+            safety.approve(window=desktop.active_address(), question=self.question)
         asked = command
         if self.busy:  # steering: drop the old request, but tell Claude what it was
             asked = f'You were working on "{self.current}". The user interrupted and now says: {command}'

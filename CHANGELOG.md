@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Fix: a "yes" to a close question no longer needs repeating. Focus follows the mouse, so the AI focuses the window after you answer; the yes used to be good only for the window focused when you said it, so the close was refused and the question came back. A yes now also covers a window whose app or title the question named. More ways to say yes count: "close it", "delete that", "of course", "absolutely".
 - `vexo say --dry-run "..."` shows what a fast command (or one of your own) would run, and runs nothing.
 - Safety: a "yes" only unlocks closing, deleting or running a command when the AI's question named that action (close, delete, run ...). A yes to "Shall I continue?" no longer counts as permission for something else a moment later.
 - One failed sentence (a transcription, voice-check or command error) is logged and listening goes on; only ten failures in a row stop the service, so systemd restarts it fresh.

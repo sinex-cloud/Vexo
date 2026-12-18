@@ -68,6 +68,15 @@ def active_address() -> str:
         return ""
 
 
+def active_text() -> str:
+    """The app class and title of the focused window, for matching against what a question named ("" if unknown)."""
+    try:
+        window = compositor.current().active()
+        return f"{window.get('class', '')} {window.get('title', '')}".strip()
+    except Exception:  # noqa: BLE001 - this only widens a safety check by a match, it must never break the caller
+        return ""
+
+
 _TERMINALS = {
     "foot", "footclient", "kitty", "alacritty", "ghostty", "com.mitchellh.ghostty", "wezterm", "org.wezfurlong.wezterm",
     "xterm", "urxvt", "st", "gnome-terminal-server", "org.gnome.terminal", "konsole", "org.kde.konsole", "terminator",
