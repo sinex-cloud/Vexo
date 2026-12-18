@@ -149,11 +149,30 @@ Start with "Hey Vexo" or just "Vexo". For 20 seconds after a command or an answe
 | "volume up", "mute", "pause" | sound and media |
 | "stop", "thank you", "that's all" | stops the AI and puts Vexo to sleep (no wake phrase needed) |
 | "stop listening" / "start listening" | ignores commands / listens again |
+| "remember that as ..." | saves what the AI just did, so it [runs without the AI](#vexo-learns) next time |
 | **anything else** ("reply to Sam and say I'm late") | the AI does it by looking at the screen |
 | "Hey Vexo, no, open the other one" | while the AI works: replaces its task, and it knows what it was doing |
 
 It waits for you to finish: 4 seconds after a sentence that stops mid-way ("search for ..."), 1 second after a complete one.
 When the AI asks something, answer "yes" or "no". Before sending, deleting, paying or closing unsaved work it asks first.
+
+## Vexo learns
+
+Ask Vexo to do something once. If it was a task that does the same thing every time, say **"remember that as morning setup"**.
+Next time you say "morning setup" it runs on your laptop in a second or two: **no AI call, no tokens, no cost**. If a step fails
+(an app is gone, the screen is different) Vexo hands the task back to the AI.
+
+```text
+You:   Hey Vexo, open my notes, go to workspace 3 and make it fullscreen   (the AI does it, the first time)
+You:   Remember that as notes mode
+Vexo:  Remembered as notes mode. Say it and it runs, with no AI.
+You:   Hey Vexo, notes mode                                                 (from now on: instant, free)
+```
+
+What can be remembered: opening apps, switching and moving workspaces, fullscreen, keys, fixed text, scrolling.
+What cannot: clicks (screen positions change), anything that closes or deletes, and tasks that depend on what is on screen,
+such as "reply to the last email". Say what it could not remember and why. `vexo routines` lists them, `vexo routines --forget "notes mode"` removes one.
+Saved in `~/.local/share/vexo/routines.json`. **New: tested with fakes, not yet used on a real desktop.**
 
 ## Choose your AI
 
@@ -200,7 +219,7 @@ try to trick it, so keep it away from anything you would not let a stranger type
 - [x] Fast local commands, wake phrase, voice check, stop word and stop key
 - [x] The V overlay, steering a running task, your own rules in `~/.config/vexo/instructions.txt`
 - [x] Claude and OpenAI-compatible AIs, `vexo doctor`, validated settings
-- [ ] **Vexo learns**: save a task you did once, then replay it locally with no AI and no cost
+- [x] **Vexo learns**: save a task you did once, then replay it locally with no AI and no cost (new, needs real-world testing)
 - [ ] `vexo setup` wizard, install script, AUR package
 - [x] A lock in code on closing windows and on close and delete shortcuts
 - [ ] More locks (sending, paying), a dry-run mode that only says what it would do

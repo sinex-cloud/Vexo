@@ -61,6 +61,21 @@ def cmd_config() -> None:
     for problem in config.problems:
         print(f"warning: {problem}")
 
+def cmd_routines(forget: str | None) -> None:
+    """The tasks Vexo learned ("remember that as ..."), or forget one."""
+    from vexo.learn.store import Routines
+
+    routines = Routines()
+    if forget:
+        sys.exit(0 if routines.forget(forget) else f"vexo: no routine called '{forget}'")
+    saved = routines.all()
+    for r in saved:
+        steps = ", ".join(step["tool"] for step in r["steps"])
+        print(f"{r['name']}: {len(r['steps'])} steps ({steps}), saved {r['saved']}")
+    if not saved:
+        print('No routines yet. Ask Vexo for something, then say "remember that as <name>".')
+
+
 def cmd_stop() -> None:
     """What the stop shortcut runs: tells the running Vexo to stop and sleep."""
     from vexo import status
@@ -94,6 +109,8 @@ def main(argv: list[str] | None = None) -> None:
     install.add_argument("--force", action="store_true", help="replace a service file Vexo did not write")
     sub.add_parser("uninstall-service", help="stop Vexo and remove the login service")
     sub.add_parser("config", help="show the settings in use and any mistakes in your config file")
+    routines = sub.add_parser("routines", help="list the tasks Vexo learned, or forget one")
+    routines.add_argument("--forget", metavar="NAME", help="forget the routine with this name")
     runner = sub.add_parser("run", help="listen all the time (what the service runs)")
     runner.add_argument("--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
     runner.add_argument("--debug", action="store_true", help="also log what you said and extra detail")
@@ -104,6 +121,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(doctor.report(doctor.check_all(), args.json))
     elif args.cmd == "config":
         cmd_config()
+    elif args.cmd == "routines":
+        cmd_routines(args.forget)
     elif args.cmd in ("install-service", "uninstall-service"):
         from vexo import service
 

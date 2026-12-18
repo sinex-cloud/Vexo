@@ -63,3 +63,19 @@ def test_version_flag_prints_the_package_version(capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["--version"])
     assert e.value.code == 0 and capsys.readouterr().out.startswith("vexo ")
+
+
+def test_routines_lists_and_forgets(tmp_path, monkeypatch, capsys):
+    from vexo.learn import store
+
+    monkeypatch.setattr(store, "ROUTINES_FILE", tmp_path / "r.json")
+    cli.cmd_routines(None)
+    assert "No routines yet" in capsys.readouterr().out
+    store.Routines().add("work mode", [], [{"tool": "fullscreen", "args": {}}])
+    cli.cmd_routines(None)
+    assert "work mode: 1 steps (fullscreen)" in capsys.readouterr().out
+    with pytest.raises(SystemExit) as exc:
+        cli.cmd_routines("work mode")
+    assert exc.value.code == 0
+    with pytest.raises(SystemExit, match="no routine called"):
+        cli.cmd_routines("work mode")
