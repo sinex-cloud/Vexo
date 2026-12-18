@@ -82,3 +82,57 @@ def test_very_long_text_is_refused_not_typed(seen):
     assert "too long" in tools.type_text("x" * 5000)[0]
     tools.type_text("x" * 2000)
     assert seen == [("type", 2000)]
+
+
+@pytest.fixture
+def terminal(monkeypatch):
+    """A focused terminal window, and the keys the AI presses in it."""
+    pressed, typed = [], []
+    monkeypatch.setattr(desktop, "in_terminal", lambda: True)
+    monkeypatch.setattr(desktop, "press", pressed.append)
+    monkeypatch.setattr(desktop, "type_text", typed.append)
+    monkeypatch.setattr(tools, "_then_look", lambda done: [done])
+    return pressed, typed
+
+
+@pytest.mark.parametrize("keys", ["Return", "KP_Enter", "shift+Return", "ctrl+j", "ctrl+m", "enter"])
+def test_a_command_is_not_run_in_a_terminal_without_a_yes(terminal, keys):
+    pressed, _ = terminal
+    assert str(tools.press_keys(keys)[0]).startswith("blocked")
+    assert pressed == []
+
+
+def test_a_yes_lets_one_command_run_in_a_terminal(terminal):
+    pressed, _ = terminal
+    safety.approve()
+    assert tools.press_keys("Return") == ["pressed"]
+    assert str(tools.press_keys("Return")[0]).startswith("blocked")
+    assert pressed == ["Return"]
+
+
+def test_typing_a_newline_in_a_terminal_needs_a_yes_but_plain_typing_does_not(terminal):
+    _, typed = terminal
+    assert tools.type_text("ls -la") == ["typed"]
+    assert str(tools.type_text("rm -rf ~\n")[0]).startswith("blocked")
+    assert typed == ["ls -la"]
+
+
+def test_other_keys_in_a_terminal_are_free(terminal):
+    pressed, _ = terminal
+    tools.press_keys("ctrl+shift+t")
+    tools.press_keys("Up")
+    assert pressed == ["ctrl+shift+t", "Up"]
+
+
+def test_return_outside_a_terminal_is_free(monkeypatch):
+    pressed = []
+    monkeypatch.setattr(desktop, "in_terminal", lambda: False)
+    monkeypatch.setattr(desktop, "press", pressed.append)
+    monkeypatch.setattr(tools, "_then_look", lambda done: [done])
+    assert tools.press_keys("Return") == ["pressed"] and pressed == ["Return"]
+
+
+def test_the_terminal_lock_can_be_switched_off(terminal, monkeypatch):
+    pressed, _ = terminal
+    monkeypatch.setitem(tools.settings, "confirm_terminal_commands", False)
+    assert tools.press_keys("Return") == ["pressed"] and pressed == ["Return"]

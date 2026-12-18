@@ -5,10 +5,24 @@ import time
 from mcp.server.mcpserver import Image, MCPServer
 
 from vexo import desktop, safety
+from vexo.config import settings
 
 server = MCPServer("vexo")
 SETTLE = 0.4  # seconds for the screen to react before it is photographed
 MAX_CLICKS, MAX_SCROLL, MAX_TEXT = 3, 50, 2000  # limits, so one bad call cannot flood the desktop
+
+
+def _runs_a_command(keys: str) -> bool:
+    """Keys that submit a line: Return, Enter, ctrl+j and ctrl+m."""
+    *mods, key = keys.lower().replace(" ", "").split("+")
+    return key in {"return", "enter", "kp_enter"} or (key in {"j", "m"} and "ctrl" in mods)
+
+
+def _command_needs_a_yes(what: str) -> list | None:
+    """In a terminal the AI may type, but running what it typed needs your yes (unless you turned the lock off)."""
+    if settings["confirm_terminal_commands"] and desktop.in_terminal() and not safety.consume(window=desktop.active_address()):
+        return [safety.blocked(what)]
+    return None
 
 
 def _then_look(done: str) -> list:
@@ -43,6 +57,8 @@ def type_text(text: str) -> list:
     """Type text where the cursor is (up to 2000 characters). Returns the screen afterwards."""
     if len(text) > MAX_TEXT:
         return [f"text too long: type at most {MAX_TEXT} characters at a time"]
+    if "\n" in text and (stopped := _command_needs_a_yes("running a command in the terminal")):
+        return stopped
     desktop.type_text(text)
     return _then_look("typed")
 
@@ -51,9 +67,11 @@ def type_text(text: str) -> list:
 def press_keys(keys: str) -> list:
     """Press a key or app shortcut, for example Return, ctrl+l, ctrl+shift+t. Returns the screen afterwards.
     Desktop (super) shortcuts do not work: use the window and workspace tools.
-    Shortcuts that close or delete need the user's yes first."""
+    Shortcuts that close or delete need the user's yes first, and so does Return in a terminal."""
     if safety.risky_keys(keys) and not safety.consume(window=desktop.active_address()):
         return [safety.blocked(f"pressing {keys}")]
+    if _runs_a_command(keys) and (stopped := _command_needs_a_yes("running a command in the terminal")):
+        return stopped
     desktop.press(keys)
     return _then_look("pressed")
 

@@ -37,6 +37,7 @@ _DEFAULTS = {
     "openai_model": "",  # the model name your service uses, for example gpt-4o-mini or llama3.2-vision
     "openai_key_env": "",  # the NAME of the environment variable that holds the key; empty: the provider's usual one
     "openai_vision": True,  # send screenshots to the model; turn off for models that cannot read images
+    "confirm_terminal_commands": True,  # the AI needs your yes before it runs a command in a terminal (presses Return there)
     "attach_screen": False,  # send a screenshot and the window list with each request (saves one model turn)
 }
 _CHOICES = {

@@ -68,6 +68,21 @@ def active_address() -> str:
         return ""
 
 
+_TERMINALS = {
+    "foot", "footclient", "kitty", "alacritty", "ghostty", "com.mitchellh.ghostty", "wezterm", "org.wezfurlong.wezterm",
+    "xterm", "urxvt", "st", "gnome-terminal-server", "org.gnome.terminal", "konsole", "org.kde.konsole", "terminator",
+    "tilix", "xfce4-terminal", "ptyxis", "org.gnome.ptyxis", "blackbox", "rio", "contour", "lxterminal", "sakura",
+}
+
+
+def in_terminal() -> bool:
+    """Is the focused window a terminal? False when unknown."""
+    try:
+        return compositor.current().active().get("class", "").lower() in _TERMINALS
+    except Exception:  # noqa: BLE001 - this only narrows a safety check, it must never break the caller
+        return False
+
+
 def focus_window(address: str) -> None:
     compositor.current().focus_window(address)
 
