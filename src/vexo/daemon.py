@@ -4,9 +4,11 @@ import re
 import threading
 import time
 from collections.abc import Callable
+from typing import NamedTuple
 
 from vexo import desktop, fastlane, safety
 from vexo.config import settings
+from vexo.learn.store import action_steps, steps_to_save
 from vexo.log import log
 from vexo.wake import strip_wake
 
@@ -23,16 +25,33 @@ def is_question(reply: str) -> bool:
 _ASKING = r"(?:(?:okay|ok|now|so|and|then|just|please|can you|could you|would you|will you|vexo|hey)\b[\s,.!]*)*"
 _REMEMBER = re.compile(
     rf"^{_ASKING}(?:remember|save|learn|memorize|store) "
-    r"(?:all )?(?:of )?(?:that|this|it|these|those|what you (?:just )?did|what i (?:just )?did)"
-    r"(?: (?:task|steps?|routine|sequence|workflow))?(?: as| under| for| called| named)?\W*(?:(?:a|an|the) )?(.*)$", re.I)
+    r"(?P<what>all (?:of )?(?:that|this|it|these|those)|everything|the whole (?:thing|task|session)"
+    r"|that|this|it|these|those|what (?:you|i) (?:just )?did)"
+    r"(?: (?:task|steps?|routine|sequence|workflow))?(?: as| under| for| called| named)?\W*(?:(?:a|an|the) )?(?P<name>.*)$",
+    re.I)
+HISTORY_SECONDS = 900  # "remember all of this" covers what you did in the last 15 minutes
 
 
-def remember_name(command: str) -> str | None:
-    """"remember that as morning setup" -> "morning setup"; None for any other sentence.
+class Remember(NamedTuple):
+    name: str
+    everything: bool  # "all of this": every recent step, not only the last request
+
+
+def remember_request(command: str) -> Remember | None:
+    """"remember that as morning setup" -> Remember("morning setup", False); None for any other sentence.
 
     People say it in many ways ("can you remember this as a test routine"), so the request is matched loosely."""
     m = _REMEMBER.match(command.strip())
-    return m.group(1).strip(" .!?,") if m else None
+    if not m:
+        return None
+    what = m["what"].lower()
+    return Remember(m["name"].strip(" .!?,"), what.startswith(("all", "everything", "the whole")))
+
+
+def remember_name(command: str) -> str | None:
+    """The name in a remember request ("" if it has none), None for any other sentence."""
+    r = remember_request(command)
+    return None if r is None else r.name
 
 
 def _in_background(job: Callable[[], None]) -> None:
@@ -48,7 +67,7 @@ class Daemon:
                  publish=None, note=desktop.note, routines=None, replay=None):
         self.agent, self.execute, self.notify = agent, execute, notify
         self.routines, self.replay = routines, replay  # saved tasks (Vexo learns) and how to run them: no AI
-        self.last_request, self.last_steps = "", []  # the last task the AI did, in case you say "remember that as ..."
+        self.history: list[tuple[float, str, list]] = []  # (when, what you asked, the steps it took): for "remember that as ..."
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
         self.note = note  # a line for the terminal log; popups are for replies, questions and errors
         self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
@@ -182,12 +201,13 @@ class Daemon:
         self.note(command)
         if settings["show_heard"]:
             self.notify(command)
-        if (to_remember := remember_name(command)) is not None:
-            self._remember(to_remember)
+        if (to_remember := remember_request(command)) is not None:
+            self._remember(*to_remember)
             return
         if action:
             try:
                 if self.execute(action):
+                    self._record(command, action_steps(action))
                     self._log_delay("done")
                     return
             except Exception as e:  # a failed command must not end the service
@@ -205,21 +225,32 @@ class Daemon:
         ended_at = self._ended_at
         self.submit(lambda: self._ask(asked, ended_at, gen))
 
-    def _remember(self, name: str) -> None:
-        """"Remember that as morning setup": save the steps of the last task the AI did."""
+    def _record(self, request: str, steps: list) -> None:
+        """Keeps what was just done, for a later "remember that as ..."."""
+        now = self.clock()
+        self.history = [h for h in self.history if now - h[0] <= HISTORY_SECONDS][-20:]
+        self.history.append((now, request, list(steps)))
+
+    def _remember(self, name: str, everything: bool = False) -> None:
+        """"Remember that as morning setup" saves the last thing that was done; "all of this" saves the recent session."""
         if self.routines is None:
             self.notify("Vexo cannot learn tasks here.")
             return
-        if not self.last_steps or not name:
-            self.notify("There is nothing to remember yet." if not self.last_steps else "Say a name: remember that as ...")
+        now = self.clock()
+        recent = [h for h in self.history if now - h[0] <= HISTORY_SECONDS]
+        if not recent:
+            self.notify("There is nothing to remember yet.")
             return
-        from vexo.learn.store import steps_to_save
-
-        steps, problem = steps_to_save(self.last_steps)
+        if not name:
+            self.notify("Say a name: remember that as ...")
+            return
+        chosen = recent if everything else recent[-1:]
+        steps, problem = steps_to_save([step for _, _, steps in chosen for step in steps])
         if problem:
             self.notify(problem)
             return
-        self.routines.add(name, [self.last_request], steps)
+        self.routines.add(name, [] if everything else [chosen[0][1]], steps)
+        self.history = []  # what was saved is not part of the next routine
         self.notify(f"Remembered as {name}. Say it and it runs, with no AI.")
 
     def _answer(self, command: str, gen: int) -> tuple[str, str]:
@@ -228,12 +259,13 @@ class Daemon:
         if steps and self.replay:
             try:
                 self.replay(steps, lambda: gen == self.gen)
+                self._record(command, steps)
                 return "Done.", "saved routine"
             except Exception as e:  # the screen is not as it was: let the AI do it
                 log.warning(f"saved routine failed ({e}); asking the AI")
         reply = self.agent.ask(command)
         if gen == self.gen:
-            self.last_request, self.last_steps = self.current, list(getattr(self.agent, "steps", []))
+            self._record(self.current, getattr(self.agent, "steps", []))
         return reply, "the AI"
 
     def _log_delay(self, what: str, ended_at: float | None = None) -> None:

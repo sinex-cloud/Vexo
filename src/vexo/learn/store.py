@@ -15,12 +15,32 @@ from vexo.config import DATA_DIR
 ROUTINES_FILE = DATA_DIR / "routines.json"
 REPLAYABLE = {"open_app", "focus_workspace", "move_window_to_workspace", "fullscreen", "press_keys", "type_text", "scroll"}
 LOOKING = {"screenshot", "list_windows"}  # only for the AI's eyes: nothing to replay
-_UNSTABLE = {"click": "clicks", "focus_window": "switching to a window by its address", "close_window": "closing windows"}
+_UNSTABLE = {"click": "clicks", "focus_window": "switching to a window by its address", "close_window": "closing windows",
+             "close": "closing windows", "close_app": "closing apps"}
+_FAST_LANE = {  # a fast command -> the tool step that does the same thing
+    "workspace": ("focus_workspace", lambda a: {"number": int(a)}),
+    "move": ("move_window_to_workspace", lambda a: {"number": int(a)}),
+    "fullscreen": ("fullscreen", lambda a: {}),
+    "press": ("press_keys", lambda a: {"keys": a}),
+    "browser": ("press_keys", lambda a: {"keys": a}),
+    "scroll": ("scroll", lambda a: {"direction": a}),
+    "type": ("type_text", lambda a: {"text": a}),
+    "open": ("open_app", lambda a: {"name": a}),
+}
 SIMILAR = 0.9  # how alike two sentences must be, for a phrase of two words or more
 
 
 def normalize(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+
+
+def action_steps(action) -> list[dict]:
+    """The steps a fast command did, so "remember all of this" can include it. A command with no equivalent keeps its
+    own name, and steps_to_save then says it cannot be remembered."""
+    if action.name in _FAST_LANE:
+        tool, make = _FAST_LANE[action.name]
+        return [{"tool": tool, "args": make(action.arg)}]
+    return [{"tool": action.name, "args": {}}]
 
 
 def steps_to_save(steps: list[dict]) -> tuple[list[dict], str]:

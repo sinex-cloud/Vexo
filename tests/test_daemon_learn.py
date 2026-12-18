@@ -89,3 +89,72 @@ def test_without_a_store_it_says_so():
     r = DaemonRig("ok", handled=False)
     r.hear("Hey Vexo, remember that as x")
     assert "cannot learn" in r.notes[-1]
+
+
+def _session(tmp_path):
+    """A session like a real one: two fast commands, then a task the AI did."""
+    r = DaemonRig("Opened it.", handled=False)
+    r.agent.steps = [{"tool": "open_app", "args": {"name": "firefox"}}, {"tool": "screenshot", "args": {}}]
+    r.daemon.routines = Routines(tmp_path / "r.json")
+    r.daemon.replay = lambda steps, keep_going: None
+    r.daemon.execute = lambda a: a.name in ("workspace", "browser")  # these two run in the fast lane
+    r.hear("Hey Vexo, workspace two")
+    r.now = 1
+    r.hear("new tab")
+    r.now = 2
+    r.hear("open firefox and go to youtube")  # the AI does this one
+    return r
+
+
+def test_remember_all_of_this_saves_the_fast_commands_and_the_ai_task_in_order(tmp_path):
+    r = _session(tmp_path)
+    r.now = 3
+    r.hear("remember all of this as youtube setup")
+    saved = r.daemon.routines.all()[0]["steps"]
+    assert saved == [{"tool": "focus_workspace", "args": {"number": 2}},
+                     {"tool": "press_keys", "args": {"keys": "ctrl+t"}},
+                     {"tool": "open_app", "args": {"name": "firefox"}}]
+
+
+def test_remember_that_saves_only_the_last_thing(tmp_path):
+    r = _session(tmp_path)
+    r.now = 3
+    r.hear("remember that as just the app")
+    assert r.daemon.routines.all()[0]["steps"] == [{"tool": "open_app", "args": {"name": "firefox"}}]
+
+
+def test_remember_after_a_fast_command_saves_that_command(tmp_path):
+    r = _session(tmp_path)
+    r.now = 3
+    r.hear("workspace three")
+    r.now = 4
+    r.hear("remember this as go three")
+    assert r.daemon.routines.all()[0]["steps"] == [{"tool": "focus_workspace", "args": {"number": 3}}]
+
+
+def test_old_requests_are_not_part_of_all_of_this(tmp_path):
+    r = _session(tmp_path)
+    r.now = 5000  # long after: that session is over
+    r.hear("Hey Vexo, workspace four")
+    r.now = 5001
+    r.hear("remember all of this as fresh")
+    assert r.daemon.routines.all()[0]["steps"] == [{"tool": "focus_workspace", "args": {"number": 4}}]
+
+
+def test_a_saved_routine_starts_a_new_history(tmp_path):
+    r = _session(tmp_path)
+    r.now = 3
+    r.hear("remember all of this as first")
+    r.now = 4
+    r.hear("remember all of this as second")
+    assert "nothing to remember" in r.notes[-1]
+
+
+def test_one_step_that_cannot_be_remembered_says_which(tmp_path):
+    r = _session(tmp_path)
+    r.daemon.execute = lambda a: True
+    r.now = 3
+    r.hear("volume up")
+    r.now = 4
+    r.hear("remember all of this as loud")
+    assert "volume" in r.notes[-1] and r.daemon.routines.all() == []
