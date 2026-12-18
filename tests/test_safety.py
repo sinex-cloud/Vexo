@@ -41,7 +41,10 @@ def test_a_broken_approval_file_means_no():
 
 
 @pytest.mark.parametrize("keys,risky", [("ctrl+w", True), ("Alt+F4", True), ("ctrl+shift+w", True), ("Delete", True),
-                                         ("ctrl+t", False), ("Return", False), ("ctrl+l", False)])
+                                         ("ctrl+t", False), ("Return", False), ("ctrl+l", False),
+                                         ("shift+ctrl+w", True), ("ctrl+shift+Delete", True), ("alt+shift+F4", True),
+                                         ("ctrl+Q", True), ("KP_Delete", True), ("ctrl + w", True), ("shift+alt+f4", True),
+                                         ("ctrl+shift+t", False), ("shift+Return", False), ("alt+Left", False)])
 def test_closing_shortcuts_are_locked_too(keys, risky, monkeypatch):
     pressed = []
     monkeypatch.setattr(tools.desktop, "press", pressed.append)

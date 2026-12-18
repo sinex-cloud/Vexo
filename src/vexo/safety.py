@@ -10,7 +10,7 @@ from pathlib import Path
 
 APPROVAL_SECONDS = 60  # a yes is good for one risky action, for this long
 _YES = re.compile(r"^\W*(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|confirm|confirmed|proceed|please do|correct)\b", re.I)
-_CLOSING_KEYS = {"ctrl+w", "ctrl+q", "alt+f4", "ctrl+shift+w", "ctrl+shift+q", "delete", "shift+delete"}
+_DELETE_KEYS = {"delete", "kp_delete"}
 
 
 def approval_file() -> Path:
@@ -50,8 +50,10 @@ def consume(clock=time.time, window: str = "") -> bool:
 
 
 def risky_keys(keys: str) -> bool:
-    """Shortcuts that close or delete things."""
-    return keys.lower().replace(" ", "") in _CLOSING_KEYS
+    """Shortcuts that close or delete things, whatever the order of the modifiers: ctrl+w and ctrl+q (with any extra
+    modifier), alt+F4, and Delete with or without modifiers."""
+    *mods, key = keys.lower().replace(" ", "").split("+")
+    return key in _DELETE_KEYS or (key in {"w", "q"} and "ctrl" in mods) or (key == "f4" and "alt" in mods)
 
 
 def blocked(action: str) -> str:
