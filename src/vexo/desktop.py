@@ -139,6 +139,29 @@ def volume(change: str) -> None:
         _run(["wpctl", "set-volume", "-l", "1.0", sink, change])
 
 
+_CLIPBOARD = {
+    "copy": "ctrl+c", "paste": "ctrl+v", "cut": "ctrl+x", "undo": "ctrl+z", "redo": "ctrl+shift+z", "select_all": "ctrl+a",
+}
+# in a terminal ctrl+c and ctrl+z would stop the running program
+_TERMINAL_CLIPBOARD = {"copy": "ctrl+shift+c", "paste": "ctrl+shift+v"}
+
+
+def clipboard(kind: str) -> bool:
+    """Copy, paste, cut, undo, redo or select all in the focused window.
+
+    False when the focused terminal has no safe key for it."""
+    keys = (_TERMINAL_CLIPBOARD if in_terminal() else _CLIPBOARD).get(kind)
+    if keys is None:
+        return False
+    press(keys)
+    return True
+
+
+def brightness(change: str) -> None:
+    """Change the screen brightness, for example "10%+"; never all the way to black."""
+    _run(["brightnessctl", "--min-value=1", "set", change])
+
+
 def media_pause() -> None:
     press("XF86AudioPlay")
 

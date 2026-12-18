@@ -148,7 +148,9 @@ Start with "Hey Vexo" or just "Vexo". For 20 seconds after a command or an answe
 | "new tab", "close tab", "next tab", "go back", "reload" | browser |
 | "Google cats", "new tab and search for ..." | web search |
 | "scroll down", "press enter", "press control T", "type hello" | mouse and keys |
-| "volume up", "mute", "pause" | sound and media |
+| "volume up", "mute", "pause", "next track", "previous song", "skip" | sound and media |
+| "copy", "paste", "cut", "undo", "redo", "select all" | clipboard and editing (in a terminal only copy and paste, with the terminal keys) |
+| "brightness up", "brightness down" | screen brightness, never to black (needs `brightnessctl`) |
 | "stop", "thank you", "that's all" | stops the AI and puts Vexo to sleep (no wake phrase needed) |
 | "stop listening" / "start listening" | ignores commands / listens again |
 | "remember that as ..." | saves what the AI just did, so it [runs without the AI](#vexo-learns) next time |

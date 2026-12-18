@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- New fast commands (local, no AI): "next track", "previous song", "skip", "copy", "paste", "cut", "undo", "redo", "select all", "brightness up", "brightness down". In a terminal only copy and paste run, with the terminal keys, because ctrl+c and ctrl+z would stop the running program. Brightness never goes below 1.
 - The OpenAI-compatible adapter refuses to send your API key over plain `http` to another machine (a local server is fine), and a model that sends a malformed tool call now gives a clear error instead of a crash.
 - Safety: pressing Return (or ctrl+j, ctrl+m) in a terminal, or typing a newline there, needs your yes, like closing a window does. Setting: `confirm_terminal_commands` (default on).
 - Safety: the closing-shortcut lock now holds whatever the order of the modifiers (`shift+ctrl+w` used to slip past it), and also covers `KP_Delete` and `ctrl+shift+Delete`.

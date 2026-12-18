@@ -164,3 +164,59 @@ def test_workspace_zero_is_not_a_workspace():
     assert fastlane.match("workspace 0") is None
     assert fastlane.match("move this to workspace 0") is None
     assert fastlane.match("workspace 10") == fastlane.Action("workspace", "10")
+
+
+@pytest.mark.parametrize("said,action", [
+    ("next track", Action("media", "next")), ("next song", Action("media", "next")), ("skip", Action("media", "next")),
+    ("skip this song", Action("media", "next")), ("previous track", Action("media", "previous")),
+    ("previous song", Action("media", "previous")), ("last song", Action("media", "previous")),
+    ("copy", Action("clip", "copy")), ("copy that", Action("clip", "copy")), ("paste", Action("clip", "paste")),
+    ("paste it", Action("clip", "paste")), ("cut that", Action("clip", "cut")), ("undo", Action("clip", "undo")),
+    ("undo that", Action("clip", "undo")), ("redo", Action("clip", "redo")), ("select all", Action("clip", "select_all")),
+    ("brightness up", Action("brightness", "10%+")), ("brightness down", Action("brightness", "10%-")),
+    ("turn the brightness down", Action("brightness", "10%-")),
+])
+def test_media_clipboard_and_brightness_commands(said, action):
+    assert fastlane.match(said) == action
+
+
+@pytest.mark.parametrize("said", ["skip the intro and open the browser", "copy the file to my desktop", "paste it into the chat",
+                                  "undo everything I did yesterday", "brightness of the screenshot"])
+def test_longer_sentences_with_the_same_words_go_to_the_ai(said):
+    assert fastlane.match(said) is None
+
+
+@pytest.mark.parametrize("kind,keys", [("copy", "ctrl+c"), ("paste", "ctrl+v"), ("cut", "ctrl+x"), ("undo", "ctrl+z"),
+                                       ("redo", "ctrl+shift+z"), ("select_all", "ctrl+a")])
+def test_clipboard_keys_in_a_normal_window(kind, keys, monkeypatch):
+    sent = []
+    monkeypatch.setattr(desktop, "in_terminal", lambda: False)
+    monkeypatch.setattr(desktop, "press", sent.append)
+    assert fastlane.execute(Action("clip", kind)) is True
+    assert sent == [keys]
+
+
+def test_a_terminal_gets_its_own_copy_and_paste_and_nothing_that_could_stop_a_program(monkeypatch):
+    sent = []
+    monkeypatch.setattr(desktop, "in_terminal", lambda: True)
+    monkeypatch.setattr(desktop, "press", sent.append)
+    assert fastlane.execute(Action("clip", "copy")) is True
+    assert fastlane.execute(Action("clip", "paste")) is True
+    for kind in ("cut", "undo", "redo", "select_all"):  # ctrl+z would suspend the running program
+        assert fastlane.execute(Action("clip", kind)) is False
+    assert sent == ["ctrl+shift+c", "ctrl+shift+v"]
+
+
+def test_media_keys(monkeypatch):
+    sent = []
+    monkeypatch.setattr(desktop, "press", sent.append)
+    fastlane.execute(Action("media", "next"))
+    fastlane.execute(Action("media", "previous"))
+    assert sent == ["XF86AudioNext", "XF86AudioPrev"]
+
+
+def test_brightness_never_goes_to_black(monkeypatch):
+    ran = []
+    monkeypatch.setattr(desktop, "_run", ran.append)
+    fastlane.execute(Action("brightness", "10%-"))
+    assert ran == [["brightnessctl", "--min-value=1", "set", "10%-"]]

@@ -2,8 +2,8 @@
 
 PACKAGES = {  # command -> Arch package
     "grim": "grim", "wtype": "wtype", "ydotool": "ydotool", "wpctl": "wireplumber",
-    "notify-send": "libnotify", "hyprctl": "hyprland", "swaymsg": "sway", "pw-record": "pipewire",
-    "claude": "(Claude Code, see its docs)",
+    "notify-send": "libnotify", "hyprctl": "hyprland", "swaymsg": "sway", "brightnessctl": "brightnessctl",
+    "pw-record": "pipewire", "claude": "(Claude Code, see its docs)",
 }
 
 

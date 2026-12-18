@@ -63,6 +63,11 @@ _PATTERNS = [
      r"|(?:thanks|thank you)(?: very much| a lot)?", "stop"),
     (r"stop listening", "mute"),
     (r"start listening", "unmute"),
+    (r"skip(?: this)?(?: track| song)?|next (?:track|song)", "media_next"),
+    (r"(?:previous|last) (?:track|song)", "media_previous"),
+    (r"(copy|paste|cut|undo|redo)(?: that| this| it)?", "clip"),
+    (r"select all", "clip_select_all"),
+    (r"(?:turn )?(?:the )?brightness (up|down)", "brightness"),
     (r"open (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "open"),
     (r"press (.+)", "press"),
 ]
@@ -106,6 +111,12 @@ def match(text: str) -> Action | None:
             arg = "5%+" if arg == "up" else "5%-"
         elif name == "volume_mute":
             return Action("volume", "toggle")
+        elif name in ("media_next", "media_previous"):
+            return Action("media", name.removeprefix("media_"))
+        elif name == "clip_select_all":
+            return Action("clip", "select_all")
+        elif name == "brightness":
+            arg = "10%+" if arg == "up" else "10%-"
         elif name == "press":
             arg = _keys(arg)
             if arg is None:
@@ -137,6 +148,8 @@ _RUN = {
     "type": lambda a: desktop.type_text(a),
     "volume": lambda a: desktop.volume(a),
     "pause": lambda a: desktop.media_pause(),
+    "media": lambda a: desktop.press({"next": "XF86AudioNext", "previous": "XF86AudioPrev"}[a]),
+    "brightness": lambda a: desktop.brightness(a),
 }
 
 
@@ -146,6 +159,8 @@ def execute(action: Action) -> bool:
         return desktop.open_app(action.arg)
     if action.name == "close_app":
         return desktop.close_app(action.arg)
+    if action.name == "clip":
+        return desktop.clipboard(action.arg)
     if action.name in ("browser", "search", "search_tab"):  # in a terminal or editor the keys do something else
         if not any(b in desktop.active_class().lower() for b in _BROWSERS):
             return False
