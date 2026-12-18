@@ -314,3 +314,35 @@ def test_switch_focuses_a_window_that_is_open_and_never_launches_anything(monkey
 def test_go_to_something_that_is_not_an_app_is_left_to_the_ai():
     assert match("go to vocation") == Action("switch", "vocation")
     assert match("go to page 3") is None
+
+
+@pytest.mark.parametrize("text,names", [
+    ("open the terminal and go to workspace 3", ["open", "workspace"]),
+    ("workspace 2, then scroll down", ["workspace", "scroll"]),
+    ("Workspace two, and then fullscreen.", ["workspace", "fullscreen"]),
+    ("volume up and next track", ["volume", "media"]),
+    ("copy and paste", ["clip", "clip"]),
+    ("workspace 1, workspace 2, workspace 3, workspace 4", ["workspace"] * 4),
+])
+def test_a_sentence_of_fast_commands_is_split_into_steps(text, names):
+    assert [a.name for a, _ in fastlane.match_all(text)] == names
+
+
+@pytest.mark.parametrize("text", [
+    "fullscreen",  # one command is not a compound
+    "search google for cats and dogs",  # the "and" belongs to the query
+    "type hello and goodbye",  # the "and" belongs to the text
+    "open the terminal and then tell me a joke",  # one part is not a fast command
+    "open the browser and scroll down",  # the new window may not be focused yet
+    "workspace 1, workspace 2, workspace 3, workspace 4, workspace 5",  # too long to trust
+    "workspace 2 and stop",  # stop is never part of a chain
+    "close this and workspace 2",  # closing is locked, the AI asks first
+    "workspace 2 and close the browser",
+    "hello there and goodbye",
+])
+def test_anything_else_is_not_a_compound(text):
+    assert fastlane.match_all(text) is None
+
+
+def test_open_x_and_y_stays_one_open_command():
+    assert fastlane.match_all("open terminal and files") is None  # match() owns this one

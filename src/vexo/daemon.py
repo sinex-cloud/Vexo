@@ -205,6 +205,10 @@ class Daemon:
         if (to_remember := remember_request(command)) is not None:
             self._remember(*to_remember)
             return
+        if action is None and (chain := fastlane.match_all(command)):
+            command = self._run_chain(command, chain)
+            if command is None:
+                return
         if action:
             try:
                 done = self.execute(action)
@@ -228,6 +232,25 @@ class Daemon:
         self._publish()
         ended_at = self._ended_at
         self.submit(lambda: self._ask(asked, ended_at, gen))
+
+    def _run_chain(self, request: str, chain: list) -> str | None:
+        """Runs a sentence of fast commands one after another. None when all of it is done; otherwise what is left to
+        do, starting at the step that did not work, which the AI then takes."""
+        steps = []
+        for i, (action, _) in enumerate(chain):
+            try:
+                done = self.execute(action)
+            except Exception as e:  # a failed command must not end the service
+                self.notify(f"That failed: {e}")
+                return None
+            if not done:
+                return " and ".join(w for _, w in chain[i:])
+            if isinstance(done, str):
+                self.notify(done)
+            steps += action_steps(action)
+        self._record(request, steps)
+        self._log_delay("done")
+        return None
 
     def _record(self, request: str, steps: list) -> None:
         """Keeps what was just done, for a later "remember that as ..."."""

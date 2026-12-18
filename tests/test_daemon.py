@@ -232,3 +232,36 @@ def test_a_local_answer_is_shown_without_calling_the_ai():
     d = Daemon(FakeAgent(), execute=lambda a: "It is 09:41.", notify=notes.append, submit=lambda f: f(), timer=FakeTimer)
     d.hear("Hey Vexo, what time is it", owner=lambda follow_up: True)
     assert notes == ["It is 09:41."]
+
+
+def test_a_sentence_of_fast_commands_runs_without_the_ai():
+    r = DaemonRig()
+    r.hear("Hey Vexo, open the terminal and go to workspace 3")
+    assert r.ran == ["open", "workspace"] and r.agent.log == []
+    assert r.daemon.history and [s["tool"] for s in r.daemon.history[-1][2]] == ["open_app", "focus_workspace"]
+
+
+def test_a_compound_hands_the_rest_to_the_ai_when_a_step_fails():
+    ran = []
+
+    def execute(action):
+        ran.append(action.name)
+        return action.name != "workspace"  # the second step fails
+
+    agent = FakeAgent()
+    d = Daemon(agent, execute=execute, notify=lambda m: None, submit=lambda f: f(), timer=FakeTimer)
+    d.hear("Hey Vexo, open the terminal and go to workspace 3 and fullscreen", owner=lambda follow_up=False: True)
+    assert ran == ["open", "workspace"]
+    assert agent.log == ["go to workspace 3 and fullscreen"]
+
+
+def test_a_compound_that_raises_is_reported_and_stops():
+    notes = []
+
+    def execute(action):
+        raise RuntimeError("boom")
+
+    agent = FakeAgent()
+    d = Daemon(agent, execute=execute, notify=notes.append, submit=lambda f: f(), timer=FakeTimer)
+    d.hear("Hey Vexo, workspace 1 and workspace 2", owner=lambda follow_up=False: True)
+    assert notes == ["That failed: boom"] and agent.log == []

@@ -165,6 +165,34 @@ def match(text: str) -> Action | None:
     return _misheard_workspace(said)
 
 
+_JOINERS = re.compile(r"\s*,\s*(?:(?:and then|then|and)\s+)?|\s+(?:and then|then|and)\s+", re.IGNORECASE)
+_NEEDS_FOCUS = {"browser", "search", "search_tab", "press", "type", "scroll", "clip"}  # act on the focused window
+_NEVER_CHAINED = {"stop", "mute", "unmute", "custom", "close", "close_app", "closetab"}  # control words and locked actions
+MAX_STEPS = 4
+
+
+def match_all(text: str) -> list[tuple[Action, str]] | None:
+    """A sentence of two to four fast commands ("open the terminal and go to workspace 3"), each with the words it
+    came from, or None. A sentence that is one command by itself, or has a part that is not a fast command, is not
+    a chain: the AI gets it. An opened window may not be focused yet, so no command that acts on the focused window
+    follows an open."""
+    whole = match(text)
+    if whole and not (whole.name in ("open", "switch") and re.search(r"\b(?:and|then)\b", whole.arg)):
+        return None
+    parts = [p for p in _JOINERS.split(text.strip()) if p.strip(" .!?")]
+    if not 2 <= len(parts) <= MAX_STEPS:
+        return None
+    steps = [(match(part), part) for part in parts]
+    if any(a is None or a.name in _NEVER_CHAINED for a, _ in steps):
+        return None
+    opened = False
+    for action, _ in steps:
+        if opened and action.name in _NEEDS_FOCUS:
+            return None
+        opened = opened or action.name == "open"
+    return steps
+
+
 def _misheard_workspace(said: str) -> Action | None:
     """"go back to our station 2": a word that sounds like workspace, then a number."""
     m = re.fullmatch(rf"((?:go|switch)(?: back)?(?: to)? )?(\w+(?: \w+)?) {_NUM}", said)
