@@ -14,7 +14,7 @@ class Action:
 
 
 _NUMBERS = dict(zip("one two three four five six seven eight nine ten".split(), map(str, range(1, 11)), strict=True))
-_NUM = r"(\d|10|" + "|".join(_NUMBERS) + ")"
+_NUM = r"(10|[1-9]|" + "|".join(_NUMBERS) + ")"
 _DIRECTIONS = {"left": "l", "right": "r", "up": "u", "down": "d"}
 _MODS = {"control": "ctrl", "ctrl": "ctrl", "shift": "shift", "alt": "alt", "super": "super", "windows": "super"}
 _KEYS = {

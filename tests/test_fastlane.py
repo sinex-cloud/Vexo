@@ -158,3 +158,9 @@ def test_more_ways_to_say_the_same(said, action):
 def test_again_and_now_at_the_end_are_ignored():
     assert fastlane.match("open the browser again") == fastlane.Action("open", "browser")
     assert fastlane.match("scroll down again") == fastlane.Action("scroll", "down")
+
+
+def test_workspace_zero_is_not_a_workspace():
+    assert fastlane.match("workspace 0") is None
+    assert fastlane.match("move this to workspace 0") is None
+    assert fastlane.match("workspace 10") == fastlane.Action("workspace", "10")
