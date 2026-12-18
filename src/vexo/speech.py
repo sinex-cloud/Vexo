@@ -3,12 +3,12 @@
 import ctypes
 import importlib.util
 import re
-import sys
 from pathlib import Path
 
 import numpy as np
 
 from vexo.config import settings
+from vexo.log import log
 
 HOTWORDS = "Vexo, workspace, scroll"  # words Whisper should expect
 
@@ -103,12 +103,12 @@ def load():
                 model = WhisperModel(model_name("cuda"), device="cuda", compute_type="float16")
                 _transcribe(model, np.zeros(16000, np.float32))  # missing libraries only show here
             except Exception as e:
-                print(f"vexo: GPU unavailable, using the CPU ({e})", file=sys.stderr)
+                log.warning(f"GPU unavailable, using the CPU ({e})")
                 model = None
         if model is None:
             chosen = settings["speech_device"] == "auto" and on_battery()
             if chosen:
-                print("vexo: on battery, speech runs on the CPU (slower, saves power)", file=sys.stderr)
+                log.info("on battery, speech runs on the CPU (slower, saves power)")
             model = WhisperModel(model_name("battery" if chosen else "cpu"), device="cpu", compute_type="int8")
         _model = model
     return _model

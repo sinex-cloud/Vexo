@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from test_daemon import Rig
+
 from vexo import __main__ as app
 from vexo import agent, status
 from vexo.agent import Claude, step_text

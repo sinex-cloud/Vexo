@@ -8,6 +8,8 @@ from vexo import desktop, fastlane
 from vexo.config import DATA_DIR, settings
 
 RECORDINGS = DATA_DIR / "recordings"
+MIC_RETRIES = 3  # reopen a lost microphone this many times before giving up
+MIC_RETRY_WAIT = 2.0
 
 
 def say(text: str) -> None:
@@ -138,11 +140,26 @@ def metered(frames, daemon):
         yield frame
 
 
+def reopen_mic(attempt: int, daemon):
+    """A new microphone stream after the old one ended; gives up after MIC_RETRIES tries in a row."""
+    from vexo import audio
+    from vexo.log import log
+
+    if attempt > MIC_RETRIES:
+        sys.exit("vexo: the microphone stream ended and could not be reopened")
+    log.warning(f"the microphone stream ended, reopening ({attempt}/{MIC_RETRIES})")
+    time.sleep(MIC_RETRY_WAIT)
+    return metered(audio.frames(), daemon)
+
+
 def run(record: bool = False) -> None:
     import signal
 
-    from vexo import status
+    from vexo import config, status
+    from vexo.log import log
 
+    for problem in config.problems:
+        log.warning(f"config: {problem}")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # systemd stop: still clean up the bar
     status.publish("starting")
     try:
@@ -155,6 +172,18 @@ def run(record: bool = False) -> None:
     finally:
         status.clear()
         status.pid_file().unlink(missing_ok=True)
+
+
+def show_config() -> None:
+    """Every setting in use, marking the ones you changed, and any mistakes found in the file."""
+    from vexo import config
+
+    defaults = config._DEFAULTS
+    for key, value in settings.items():
+        print(f"{key} = {value!r}" + ("" if value == defaults[key] else "   (changed)"))
+    print(f"\nfile: {config.CONFIG_FILE}" + ("" if config.CONFIG_FILE.exists() else " (not created yet)"))
+    for problem in config.problems:
+        print(f"warning: {problem}")
 
 
 def stop_running() -> None:
@@ -177,6 +206,7 @@ def _listen(record: bool) -> None:
     from vexo import audio, speech, status, wake
     from vexo.agent import Claude
     from vexo.daemon import Daemon
+    from vexo.log import log
 
     speech.load()
     is_speech = audio.speech_detector()
@@ -188,20 +218,27 @@ def _listen(record: bool) -> None:
     if wake.VOICE_FILE.exists():
         wake.embed(np.zeros(16000, np.int16))  # load now, not on first use
     else:
-        print("vexo: no voice enrolled, anyone can wake it ('vexo enroll')", file=sys.stderr)
+        log.warning("no voice enrolled, anyone can wake it ('vexo enroll')")
     if record:
-        print(f"vexo: saving every sentence in {RECORDINGS} (delete it when done)", file=sys.stderr)
+        log.warning(f"saving every sentence in {RECORDINGS} (delete it when done)")
     announce("Ready")
     status.publish("sleeping")
     mic = metered(audio.frames(), daemon)
+    lost = 0
     while True:
         pcm, text, spoken_at, ended_at = sentence(mic, is_speech, lambda text: patience(text, daemon.is_open()))
-        if pcm is None:
-            sys.exit("vexo: the microphone stream ended")
+        if pcm is None:  # the microphone stream ended (unplugged, or PipeWire restarted): try to reopen it
+            lost += 1
+            mic = reopen_mic(lost, daemon)
+            continue
+        lost = 0
         if record:
             audio.save(pcm, text, RECORDINGS)
         if text:
-            daemon.hear(text, lambda follow_up=False: wake.is_owner(pcm, follow_up, text), spoken_at, ended_at)
+            def owner(follow_up=False, pcm=pcm, text=text):
+                return wake.is_owner(pcm, follow_up, text)
+
+            daemon.hear(text, owner, spoken_at, ended_at)
 
 
 def _version() -> str:
@@ -222,10 +259,20 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("enroll", help="record your voice for the voice check")
     sub.add_parser("stop", help="tell the running Vexo to stop and sleep (bind it to a key)")
     sub.add_parser("mic", help="check the microphone level for 5 seconds")
-    sub.add_parser("run", help="listen all the time (what the service runs)").add_argument(
-        "--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
+    doc = sub.add_parser("doctor", help="check that everything Vexo needs is installed and working")
+    doc.add_argument("--json", action="store_true", help="print the results as JSON")
+    sub.add_parser("config", help="show the settings in use and any mistakes in your config file")
+    runner = sub.add_parser("run", help="listen all the time (what the service runs)")
+    runner.add_argument("--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
+    runner.add_argument("--debug", action="store_true", help="also log what you said and extra detail")
     args = p.parse_args(argv)
-    if args.cmd == "say":
+    if args.cmd == "doctor":
+        from vexo import doctor
+
+        sys.exit(doctor.report(doctor.check_all(), args.json))
+    elif args.cmd == "config":
+        show_config()
+    elif args.cmd == "say":
         say(" ".join(args.text))
     elif args.cmd == "once":
         once()
@@ -238,10 +285,15 @@ def main(argv: list[str] | None = None) -> None:
 
         wake.enroll()
     else:
+        from vexo import log
+
+        log.set_debug(args.debug)
         try:
             run(args.record)
         except KeyboardInterrupt:
             print()  # Ctrl+C is how you quit
+        except FileNotFoundError as e:  # a missing tool: say which, not a traceback
+            sys.exit(f"vexo: {e}")
 
 
 if __name__ == "__main__":

@@ -1,11 +1,20 @@
-"""Settings. Override any of them in ~/.config/vexo/config.toml."""
+"""Settings. Override any of them in ~/.config/vexo/config.toml.
 
+A mistake in that file never stops Vexo: the bad line is skipped, a warning is logged and shown by `vexo doctor`."""
+
+import os
 import tomllib
+from difflib import get_close_matches
 from pathlib import Path
 
-CONFIG_FILE = Path.home() / ".config/vexo/config.toml"
+
+def _xdg(variable: str, fallback: str) -> Path:
+    return Path(os.environ.get(variable) or Path.home() / fallback)
+
+
+CONFIG_FILE = _xdg("XDG_CONFIG_HOME", ".config") / "vexo" / "config.toml"
 INSTRUCTIONS_FILE = CONFIG_FILE.parent / "instructions.txt"  # your own rules for Claude, one per line
-DATA_DIR = Path.home() / ".local/share/vexo"
+DATA_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "vexo"
 
 _DEFAULTS = {
     "wake": "hey vexo",
@@ -18,18 +27,52 @@ _DEFAULTS = {
     "speech_device": "auto",  # auto: the GPU only when plugged in; or "cuda" or "cpu"
     "speaker_threshold": 0.4,  # voice check when waking: higher is stricter
     "follow_up_threshold": 0.3,  # voice check once awake; your voice already opened the window
-    "show_heard": False,  # a popup with what it heard, for every command (the bar shows its state)
+    "show_heard": False,  # a popup with what it heard, for every command (the overlay shows its state)
     "popups": False,  # also send replies as desktop popups; the overlay shows them already
     "claude_model": "sonnet",
 }
+_CHOICES = {"speech_device": ("auto", "cuda", "cpu")}
+_SECONDS = ("window", "ask_window", "silence", "continue_wait", "hold")  # must be zero or more
+_SCORES = ("speaker_threshold", "follow_up_threshold")  # voice match scores run from -1 to 1
 
 
-def load(path: Path = CONFIG_FILE) -> dict:
+def _type_ok(default, value) -> bool:
+    if isinstance(default, bool):
+        return isinstance(value, bool)
+    if isinstance(default, float):  # 5 is fine where 5.0 is expected
+        return isinstance(value, (int, float)) and not isinstance(value, bool)
+    return isinstance(value, type(default))
+
+
+def check(user: dict) -> tuple[dict, list[str]]:
+    """The settings with your values applied, and a plain sentence for everything wrong with them."""
+    settings, problems = dict(_DEFAULTS), []
+    for key, value in user.items():
+        default = _DEFAULTS.get(key)
+        if key not in _DEFAULTS:
+            near = get_close_matches(key, _DEFAULTS, n=1)
+            problems.append(f"unknown setting '{key}'" + (f", did you mean '{near[0]}'?" if near else ""))
+        elif not _type_ok(default, value):
+            problems.append(f"'{key}' must be {type(default).__name__}, got {value!r}; using {default!r}")
+        elif key in _CHOICES and value not in _CHOICES[key]:
+            problems.append(f"'{key}' must be one of {', '.join(_CHOICES[key])}, got {value!r}; using {default!r}")
+        elif key in _SECONDS and value < 0:
+            problems.append(f"'{key}' cannot be negative, got {value!r}; using {default!r}")
+        elif key in _SCORES and not -1 <= value <= 1:
+            problems.append(f"'{key}' must be between -1 and 1, got {value!r}; using {default!r}")
+        else:
+            settings[key] = float(value) if isinstance(default, float) else value
+    return settings, problems
+
+
+def load(path: Path = CONFIG_FILE) -> tuple[dict, list[str]]:
     try:
         with path.open("rb") as f:
-            return _DEFAULTS | tomllib.load(f)
+            return check(tomllib.load(f))
     except FileNotFoundError:
-        return dict(_DEFAULTS)
+        return dict(_DEFAULTS), []
+    except (tomllib.TOMLDecodeError, OSError, UnicodeDecodeError) as e:
+        return dict(_DEFAULTS), [f"cannot read {path}: {e}; using the defaults"]
 
 
-settings = load()
+settings, problems = load()

@@ -1,13 +1,13 @@
 """What happens to each sentence that is heard."""
 
 import re
-import sys
 import threading
 import time
 from collections.abc import Callable
 
 from vexo import desktop, fastlane
 from vexo.config import settings
+from vexo.log import log
 from vexo.wake import strip_wake
 
 
@@ -29,7 +29,8 @@ ANSWER_WORDS = 8  # while a question waits, longer speech without "Vexo" is not 
 
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
-                 submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False, publish=None, note=desktop.note):
+                 submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False,
+                 publish=None, note=desktop.note):
         self.agent, self.execute, self.notify = agent, execute, notify
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
         self.note = note  # a line for the terminal log; popups are for replies, questions and errors
@@ -108,12 +109,12 @@ class Daemon:
         if command is None:
             if spoken_at > self.open_until:
                 if self.verbose:
-                    print(f"vexo: not for me: {text!r}", file=sys.stderr)
+                    log.info(f"not for me: {text!r}")
                 return
             command = text
             if self.pending and len(text.split()) > ANSWER_WORDS:  # an answer is short; this is a conversation
                 if self.verbose:
-                    print(f"vexo: not an answer: {text!r}", file=sys.stderr)
+                    log.info(f"not an answer: {text!r}")
                 return
         # a short "stop" matches a voice poorly, and anyone saying it only puts it to sleep
         if self.is_open() and (a := fastlane.match(command)) and a.name == "stop":
@@ -178,7 +179,7 @@ class Daemon:
     def _log_delay(self, what: str, ended_at: float | None = None) -> None:
         ended_at = self._ended_at if ended_at is None else ended_at
         if ended_at is not None:
-            print(f"vexo: {what} {self.clock() - ended_at:.1f}s after you stopped", file=sys.stderr)
+            log.info(f"{what} {self.clock() - ended_at:.1f}s after you stopped")
 
     def _ask(self, command: str, ended_at: float | None, gen: int) -> None:
         ignored = False
@@ -186,7 +187,7 @@ class Daemon:
             started = self.clock()
             reply = self.agent.ask(command)
             since = "" if ended_at is None else f" ({self.clock() - ended_at:.1f}s since you stopped)"
-            print(f"vexo: claude took {self.clock() - started:.1f}s{since}", file=sys.stderr)
+            log.info(f"claude took {self.clock() - started:.1f}s{since}")
             if gen != self.gen:  # stopped or steered meanwhile
                 return
             if reply.strip(" .!").upper() == "IGNORE":  # chatter: say nothing, keep waiting

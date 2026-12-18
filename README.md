@@ -96,6 +96,7 @@ run at once.
 
     wake = "hey vexo"
     window = 20.0            # seconds awake without the wake phrase
+    ask_window = 10.0        # seconds it waits for your answer to a question from Claude
     silence = 0.3            # pause that ends a sentence
     speech_model = "auto"    # small.en on a GPU or on battery, base.en on a CPU-only machine
     speech_device = "auto"   # the GPU only while plugged in ("cuda" or "cpu" to force)
@@ -107,8 +108,19 @@ run at once.
     show_heard = false       # a popup with what it heard after every command
     claude_model = "sonnet"
 
-`journalctl --user -u vexo -f` shows the voice match score of each sentence, the
-text of any that were ignored, and how long Claude took.
+A mistake in this file never stops Vexo: the bad line is skipped, a warning is
+logged, and `vexo config` and `vexo doctor` show it. Your own rules for Claude go in
+`~/.config/vexo/instructions.txt`, one per line.
+
+## Check and debug
+
+    vexo doctor          # is everything installed and working? says how to fix what is not
+    vexo doctor --json   # the same, for scripts and bug reports
+    vexo config          # the settings in use, and mistakes in your config file
+    vexo run --debug     # also log what you said (normally it is never logged)
+
+`journalctl --user -u vexo -f` shows the voice match score of each sentence and how
+long Claude took. What you said is logged only with `--debug`.
 
 ## Privacy and limits
 

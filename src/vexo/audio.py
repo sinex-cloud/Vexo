@@ -12,6 +12,8 @@ from pathlib import Path
 
 import numpy as np
 
+from vexo.errors import ToolMissing
+
 RATE = 16000
 FRAME = 1280  # 80 ms
 
@@ -20,10 +22,13 @@ def frames() -> Iterator[np.ndarray]:
     """int16 frames from the default microphone; ends if the recorder dies.
 
     Read ahead on another thread, so nothing is lost while a sentence is being transcribed."""
-    proc = subprocess.Popen(
-        ["pw-record", "--raw", "--rate", str(RATE), "--channels", "1", "--format", "s16", "-"],
-        stdout=subprocess.PIPE,
-    )
+    try:
+        proc = subprocess.Popen(
+            ["pw-record", "--raw", "--rate", str(RATE), "--channels", "1", "--format", "s16", "-"],
+            stdout=subprocess.PIPE,
+        )
+    except FileNotFoundError:
+        raise ToolMissing("pw-record") from None
     ahead: queue.Queue = queue.Queue()
 
     def read() -> None:

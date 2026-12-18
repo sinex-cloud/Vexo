@@ -2,9 +2,9 @@ import configparser
 import difflib
 import re
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
 
 DEFAULT_APP_DIRS = [Path("/usr/share/applications"), Path.home() / ".local/share/applications"]
 

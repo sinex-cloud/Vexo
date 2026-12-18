@@ -3,11 +3,10 @@
 import subprocess
 import sys
 import time
-from pathlib import Path
 
 import pytest
-
 from test_daemon import Rig
+
 from vexo import desktop, fastlane, speech
 from vexo.agent import Claude
 from vexo.daemon import AgentError

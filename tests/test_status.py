@@ -3,7 +3,8 @@
 import json
 import time
 
-from test_daemon import FakeTimer, Agent
+from test_daemon import Agent, FakeTimer
+
 from vexo import status
 from vexo.daemon import Daemon
 

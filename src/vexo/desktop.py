@@ -9,6 +9,8 @@ from pathlib import Path
 
 from vexo.apps import App, launch_app, list_apps, match_app
 from vexo.config import settings
+from vexo.errors import ToolMissing
+from vexo.log import log
 
 ICON = Path(__file__).parent / "assets" / "vexo.svg"
 _BUTTONS = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}
@@ -22,7 +24,10 @@ _DEFAULT_APPS = {
 
 
 def _run(argv: list[str], binary: bool = False):
-    return subprocess.run(argv, check=True, capture_output=True, text=not binary, timeout=15).stdout
+    try:
+        return subprocess.run(argv, check=True, capture_output=True, text=not binary, timeout=15).stdout
+    except FileNotFoundError:
+        raise ToolMissing(argv[0]) from None
 
 
 def dispatch(lua: str) -> None:
@@ -95,7 +100,7 @@ def scroll_window(direction: str, amount: int = 5) -> None:
     """Scroll the focused window, wherever the mouse was left."""
     w = json.loads(_run(["hyprctl", "activewindow", "-j"]))
     if w.get("at"):
-        cx, cy = (p + s // 2 for p, s in zip(w["at"], w["size"]))
+        cx, cy = (p + s // 2 for p, s in zip(w["at"], w["size"], strict=True))
         dispatch(f"hl.dsp.cursor.move({{ x = {cx}, y = {cy} }})")
     scroll(direction, amount)
 
@@ -144,7 +149,7 @@ def notify(message: str) -> None:
         _run(["notify-send", "-a", "Vexo", "-i", str(ICON), "-t", str(ms),
               "-h", "string:x-canonical-private-synchronous:vexo", "--", "Vexo", message])
     except (OSError, subprocess.SubprocessError) as e:
-        print(f"vexo: {message} (popup failed: {e})")
+        log.warning(f"popup failed: {e}")
 
 
 def screenshot() -> bytes:

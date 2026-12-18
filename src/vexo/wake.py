@@ -1,5 +1,6 @@
 """The "Hey Vexo" phrase, and checking it is the owner who said it."""
 
+import hashlib
 import re
 import sys
 import urllib.request
@@ -8,6 +9,8 @@ from difflib import SequenceMatcher
 import numpy as np
 
 from vexo.config import DATA_DIR, settings
+from vexo.log import debug_on as log_debug
+from vexo.log import log
 
 VOICE_FILE = DATA_DIR / "voice.npy"
 MODEL_FILE = DATA_DIR / "speaker.onnx"
@@ -35,13 +38,33 @@ def strip_wake(text: str) -> str | None:
     return None if end is None else text[end:].lstrip(" ,.!?:;-")
 
 
+MODEL_SHA256 = "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b"  # the file the project was tested with
+
+
+def _sha256(path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _download_model() -> None:
+    """Fetch the speaker model once, and refuse a file that is not the expected one."""
     if MODEL_FILE.exists():
         return
-    print(f"Downloading the speaker model (about 26 MB) from {MODEL_URL}")
+    log.info(f"downloading the speaker model (about 26 MB, one time) from {MODEL_URL}")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     part = MODEL_FILE.with_suffix(".part")
-    urllib.request.urlretrieve(MODEL_URL, part)
+    try:
+        urllib.request.urlretrieve(MODEL_URL, part)
+    except OSError as e:
+        part.unlink(missing_ok=True)
+        raise RuntimeError(
+            f"could not download the speaker model ({e}). Check the network, or place the file at {MODEL_FILE}") from None
+    if _sha256(part) != MODEL_SHA256:
+        part.unlink(missing_ok=True)
+        raise RuntimeError("the downloaded speaker model does not match the expected checksum, so it was deleted")
     part.rename(MODEL_FILE)
 
 
@@ -70,11 +93,11 @@ def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
         return True
     score = float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
     ok = score >= settings["follow_up_threshold" if follow_up else "speaker_threshold"]
-    shown = "" if ok else f" (ignored) {heard!r}"
+    shown = "" if ok else (f" (ignored) {heard!r}" if log_debug() else " (ignored)")
     loudness = np.abs(pcm.astype(np.int32))
     peak = max(int(loudness.max()), 1)
     clipped = " (too loud: lower the mic volume)" if (loudness >= 32700).mean() > 0.01 else ""
-    print(f"vexo: voice match {score:.2f}, level {20 * np.log10(peak / 32768):.0f} dB{clipped}{shown}", file=sys.stderr)
+    log.info(f"voice match {score:.2f}, level {20 * np.log10(peak / 32768):.0f} dB{clipped}{shown}")
     return ok
 
 

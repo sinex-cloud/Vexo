@@ -1,18 +1,16 @@
 """Problems found in the first real sessions."""
 
 import io
-import wave
 import time
 import types
+import wave
 
 import numpy as np
 import pytest
+from test_daemon import Rig
 
-from test_daemon import Agent, Rig
 from vexo import __main__ as app
 from vexo import audio, desktop, fastlane, speech, tools, wake
-from vexo.daemon import Daemon
-
 
 # --- Whisper invents text from noise -------------------------------------------------
 
@@ -99,9 +97,24 @@ def test_ignored_speech_is_shown_so_the_threshold_can_be_judged(tmp_path, monkey
     monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
     np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
     monkeypatch.setattr(wake, "embed", lambda _: np.array([0.0, 1.0]))
-    wake.is_owner(np.zeros(16000, np.int16), heard="scroll down")
+    from vexo import log as vlog
+
+    vlog.set_debug(True)  # the words you said are only logged in debug mode
+    try:
+        wake.is_owner(np.zeros(16000, np.int16), heard="scroll down")
+    finally:
+        vlog.set_debug(False)
     err = capsys.readouterr().err
     assert "(ignored)" in err and "scroll down" in err
+
+
+def test_ignored_speech_text_is_not_logged_at_the_normal_level(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([0.0, 1.0]))
+    wake.is_owner(np.zeros(16000, np.int16), heard="my secret sentence")
+    err = capsys.readouterr().err
+    assert "(ignored)" in err and "secret" not in err
 
 
 def test_daemon_asks_for_the_soft_check_only_inside_the_window():

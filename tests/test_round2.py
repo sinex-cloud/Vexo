@@ -4,12 +4,11 @@ import types
 
 import numpy as np
 import pytest
-
 from test_daemon import Rig
+
 from vexo import __main__ as app
 from vexo import audio, desktop, fastlane, speech, wake
 from vexo.apps import App
-
 
 # --- "Vexo" alone wakes it too -------------------------------------------------------
 
@@ -405,8 +404,8 @@ def test_popups_carry_the_logo(monkeypatch):
 # --- "stop" and its synonyms put it to sleep, even with a weak voice match -------
 
 import pytest as _pytest
-
 from test_daemon import Rig as _Rig
+
 from vexo import fastlane as _fl
 
 
