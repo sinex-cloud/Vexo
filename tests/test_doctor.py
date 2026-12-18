@@ -169,3 +169,11 @@ def test_doctor_a_compositor_that_will_not_answer_is_a_warning(monkeypatch):
     monkeypatch.setattr(doctor, "_run", broken)
     [check] = doctor._compositor()
     assert check.status == doctor.WARN
+
+
+def test_brightness_tool_is_optional(monkeypatch):
+    monkeypatch.setattr(doctor, "_which", lambda tool: None if tool == "brightnessctl" else f"/usr/bin/{tool}")
+    monkeypatch.setattr(doctor, "_run", done("active"))
+    monkeypatch.setattr(doctor, "_provider", lambda: [])
+    checks = {c.name: c for c in doctor.check_all()}
+    assert checks["brightnessctl"].status == doctor.WARN
