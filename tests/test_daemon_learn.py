@@ -14,6 +14,26 @@ def test_remember_phrases(said, name):
     assert remember_name(said) == name
 
 
+@pytest.mark.parametrize("said,name", [
+    ("can you remember this as a test routine", "test routine"),
+    ("Please remember that as morning setup", "morning setup"),
+    ("okay remember all of this as work mode", "work mode"),
+    ("remember what you just did as mail check", "mail check"),
+    ("save this routine as notes mode", "notes mode"),
+    ("Remember this as the test routine.", "test routine"),
+    ("could you save that task under focus", "focus"),
+    ("remember these steps as setup", "setup"),
+])
+def test_natural_ways_to_ask_it_to_remember(said, name):
+    """A real user said "remember this as a test routine" in some such form and it went to the AI."""
+    assert remember_name(said) == name
+
+
+@pytest.mark.parametrize("said", ["remember to buy milk", "can you open the browser", "save the file", "remember my name"])
+def test_other_sentences_are_not_remember_requests(said):
+    assert remember_name(said) is None
+
+
 def rig(tmp_path, ran):
     r = DaemonRig("Opened.", handled=False)
     r.agent.steps = [{"tool": "open_app", "args": {"name": "firefox"}}, {"tool": "screenshot", "args": {}}]

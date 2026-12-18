@@ -20,11 +20,17 @@ def is_question(reply: str) -> bool:
     return re.search(r"\?(?:\s*\([^)]*\))?\s*$", reply) is not None
 
 
-_REMEMBER = re.compile(r"^(?:remember|save|learn) (?:that|this|it)(?: as| under)?\W*(.*)$", re.I)
+_ASKING = r"(?:(?:okay|ok|now|so|and|then|just|please|can you|could you|would you|will you|vexo|hey)\b[\s,.!]*)*"
+_REMEMBER = re.compile(
+    rf"^{_ASKING}(?:remember|save|learn|memorize|store) "
+    r"(?:all )?(?:of )?(?:that|this|it|these|those|what you (?:just )?did|what i (?:just )?did)"
+    r"(?: (?:task|steps?|routine|sequence|workflow))?(?: as| under| for| called| named)?\W*(?:(?:a|an|the) )?(.*)$", re.I)
 
 
 def remember_name(command: str) -> str | None:
-    """"remember that as morning setup" -> "morning setup"; None for any other sentence."""
+    """"remember that as morning setup" -> "morning setup"; None for any other sentence.
+
+    People say it in many ways ("can you remember this as a test routine"), so the request is matched loosely."""
     m = _REMEMBER.match(command.strip())
     return m.group(1).strip(" .!?,") if m else None
 
