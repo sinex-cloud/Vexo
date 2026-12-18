@@ -56,3 +56,17 @@ def test_private_dir_tightens_a_folder_that_was_open_to_others(tmp_path):
     folder.chmod(0o755)
     config.private_dir(folder)
     assert (folder.stat().st_mode & 0o777) == 0o700
+
+
+def test_private_dir_can_also_close_the_files_an_older_version_left_open(tmp_path):
+    folder = tmp_path / "vexo"
+    folder.mkdir()
+    (folder / "voice.npy").write_bytes(b"x")
+    (folder / "voice.npy").chmod(0o644)
+    (folder / "recordings").mkdir()
+    (folder / "recordings").chmod(0o755)
+    config.private_dir(folder, tighten_files=True)
+    assert ((folder / "voice.npy").stat().st_mode & 0o777) == 0o600
+    assert ((folder / "recordings").stat().st_mode & 0o777) == 0o755  # a folder inside is left to its own rules
+    config.private_dir(folder)
+    assert ((folder / "voice.npy").stat().st_mode & 0o777) == 0o600

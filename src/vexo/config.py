@@ -16,10 +16,16 @@ CONFIG_FILE = _xdg("XDG_CONFIG_HOME", ".config") / "vexo" / "config.toml"
 INSTRUCTIONS_FILE = CONFIG_FILE.parent / "instructions.txt"  # your own rules for Claude, one per line
 DATA_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "vexo"
 
-def private_dir(path: Path) -> Path:
-    """Make the folder if needed and close it to everyone but you: it holds your voice print and what you said."""
+def private_dir(path: Path, tighten_files: bool = False) -> Path:
+    """Make the folder if needed and close it to everyone but you: it holds your voice print and what you said.
+
+    tighten_files also closes the files directly inside it, which an older Vexo left readable by others."""
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     path.chmod(0o700)
+    if tighten_files:
+        for item in path.iterdir():
+            if item.is_file() and not item.is_symlink():
+                item.chmod(0o600)
     return path
 
 
