@@ -10,6 +10,7 @@ from typing import NamedTuple
 
 from vexo import desktop, fastlane
 from vexo.config import DATA_DIR, settings
+from vexo.log import debug_on
 
 RECORDINGS = DATA_DIR / "recordings"
 MIC_RETRIES = 3  # reopen a lost microphone this many times before giving up
@@ -132,7 +133,7 @@ def _listen(record: bool) -> None:
     agent.on_step = lambda text: status._safely(status.step, text)
     if settings["attach_screen"]:
         agent.look = desktop.look
-    daemon = Daemon(agent, notify=announce, verbose=record, publish=status.publish,
+    daemon = Daemon(agent, notify=announce, verbose=record or debug_on(), publish=status.publish,
                     routines=Routines(), replay=replay.run)
     signal.signal(signal.SIGUSR1, lambda *_: daemon.stop_now())  # the stop shortcut
     signal.signal(signal.SIGUSR2, lambda *_: daemon.wake_now())  # the wake shortcut
