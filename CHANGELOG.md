@@ -4,7 +4,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 
 ## [Unreleased]
 - `vexo status` shows whether Vexo is running, what it is doing, what it last said and which AI it uses.
-- Click marker: with the Omarchy overlay, a ring shrinks onto the spot where the AI is about to click, so you can see what it is doing. It shows for 0.15 s before the pointer jumps there. Turn it off with `show_marker = false`. After updating, restart the shell once (`omarchy-restart-shell`) so it loads the new overlay.
+- Click marker: with the Omarchy overlay, a cursor arrow in the V's colours glides onto the spot where the AI is about to click and presses, so you can see what it is doing. The real click follows 0.25 s later. Turn it off with `show_marker = false`. After updating, restart the shell once (`omarchy-restart-shell`) so it loads the new overlay.
 - `./install.sh --gpu` installs the NVIDIA libraries too (about 2 GB); without it speech runs on the CPU. The install from GitHub and the first-run model download were run for real from a clean folder.
 - New local commands (no AI, no tokens): "zoom in", "zoom out", "reset zoom", "volume 40", "switch to Firefox" (focuses an open app, never launches one), "take a screenshot", and instant answers to "what time is it", "what's the date" and "battery level".
 - Faster: the wait after a sentence meant for the AI (`hold`) is now 0.5 s, down from 1.0 s. In real use, 1.1 s of the 3.2 s median between you stopping and the AI answering was this wait. If Vexo cuts you off in the middle of a long sentence, set `hold = 1.0`.

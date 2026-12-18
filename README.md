@@ -78,7 +78,7 @@ A small overlay under the bar, made of seven sound bars in the shape of a V. It 
 
 While the AI works, the V names the current action ("Clicking", "Opening firefox"). Replies and errors appear there too, so
 there are no popups. It ignores clicks and hides when Vexo is not running. It needs Omarchy; without it replies show as desktop popups.
-When the AI is about to click, a ring shrinks onto the spot for a moment, so you always see where.
+When the AI is about to click, a cursor arrow glides onto the spot and presses, so you always see where.
 
 ## Quick start
 
@@ -251,7 +251,7 @@ so keep it away from anything you would not let a stranger type.
 ## Roadmap
 
 - [x] Fast local commands, wake phrase, voice check, stop word and stop key
-- [x] The V overlay, a ring where the AI is about to click, steering a running task, your own rules in `~/.config/vexo/instructions.txt`
+- [x] The V overlay, a cursor that shows where the AI is about to click, steering a running task, your own rules in `~/.config/vexo/instructions.txt`
 - [x] Claude and OpenAI-compatible AIs, `vexo doctor`, validated settings
 - [x] **Vexo learns**: save a task you did once, then replay it locally with no AI and no cost (new, needs real-world testing)
 - [x] `vexo setup` wizard and install script
@@ -304,7 +304,7 @@ popups = false           # also send replies as desktop popups (the V already sh
 show_heard = false       # a popup with what it heard after every command
 provider = "claude"      # or openrouter, gemini, ollama, openai: see "Choose your AI"
 claude_model = "sonnet"
-show_marker = true       # draw a ring where the AI is about to click (Omarchy overlay)
+show_marker = true       # draw a cursor that shows where the AI is about to click (Omarchy overlay)
 attach_screen = false    # send a screenshot with each request: faster looks, more tokens
 confirm_terminal_commands = true  # the AI needs your yes before it runs a command in a terminal
 compositor = "auto"      # or "hyprland" or "sway", if the automatic choice is wrong

@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -152,23 +153,49 @@ Item {
       WlrLayershell.namespace: "vexo-marker"
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-      Rectangle {
-        width: Style.space(46) * (1.5 - 0.5 * Math.min(1, root.markerAge / 0.25))
-        height: width
-        radius: width / 2
-        x: root.markerX - width / 2
-        y: root.markerY - height / 2
-        color: "transparent"
-        border.width: Style.space(3)
-        border.color: "#8a6bff"
-        opacity: root.markerAge < 0.25 ? root.markerAge / 0.25 : Math.max(0, 1 - (root.markerAge - 0.25) / 0.85)
+      // A cursor arrow glides in from the upper left onto the spot, presses once and fades.
+      // Its tip is exactly the point that is about to be clicked.
+      Item {
+        id: spot
+        readonly property real age: root.markerAge
+        readonly property real flight: Math.min(1, age / 0.24)
+        readonly property real eased: 1 - Math.pow(1 - flight, 3)
+        readonly property real press: Math.max(0, Math.min(1, (age - 0.24) / 0.18))
+        x: root.markerX - 56 * (1 - eased)
+        y: root.markerY - 40 * (1 - eased)
+        opacity: Math.min(1, age / 0.1) * (age < 0.65 ? 1 : Math.max(0, 1 - (age - 0.65) / 0.4))
 
-        Rectangle {
-          anchors.centerIn: parent
-          width: Style.space(8)
-          height: width
-          radius: width / 2
-          color: "#ff6f91"
+        Repeater {
+          model: [{ "dx": 2, "dy": 3, "fill": "#59000000", "line": "#00000000" },
+                  { "dx": 0, "dy": 0, "fill": "#8a6bff", "line": "#ffffff" }]
+          Shape {
+            required property var modelData
+            x: modelData.dx
+            y: modelData.dy
+            scale: Style.space(1.7) * (1 - 0.16 * Math.sin(Math.PI * spot.press))
+            transformOrigin: Item.TopLeft
+            preferredRendererType: Shape.CurveRenderer
+
+            ShapePath {
+              fillColor: modelData.fill
+              strokeColor: modelData.line
+              strokeWidth: 1.4
+              joinStyle: ShapePath.RoundJoin
+              fillGradient: modelData.line === "#00000000" ? null : cursorGradient
+              PathSvg { path: "M0,0 L0,17 L4.4,13 L7.4,20 L10.2,18.8 L7.3,12 L12.6,12 Z" }
+            }
+          }
+        }
+
+        LinearGradient {
+          id: cursorGradient
+          x1: 0
+          y1: 0
+          x2: 13
+          y2: 20
+          GradientStop { position: 0; color: "#35e0d0" }
+          GradientStop { position: 0.55; color: "#8a6bff" }
+          GradientStop { position: 1; color: "#ff6f91" }
         }
       }
     }

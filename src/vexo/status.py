@@ -30,7 +30,7 @@ def marker_file() -> Path:
 
 
 def marker(x: int, y: int, monitor: str, at: float | None = None) -> None:
-    """Where the AI is about to click, in screenshot coordinates on `monitor`: the overlay draws a ring there.
+    """Where the AI is about to click, in screenshot coordinates on `monitor`: the overlay draws a cursor there.
     This runs inside the click, so any failure is dropped."""
     try:
         path = marker_file()

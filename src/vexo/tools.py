@@ -8,7 +8,7 @@ from vexo import desktop, safety, status
 from vexo.config import settings
 
 server = MCPServer("vexo")
-MARKER_LEAD = 0.15  # seconds the ring shows before the pointer jumps there
+MARKER_LEAD = 0.25  # seconds the cursor arrow glides in before the real pointer clicks
 SETTLE = 0.4  # seconds for the screen to react before it is photographed
 MAX_CLICKS, MAX_SCROLL, MAX_TEXT = 3, 50, 2000  # limits, so one bad call cannot flood the desktop
 

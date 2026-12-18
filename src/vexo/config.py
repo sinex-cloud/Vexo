@@ -51,7 +51,7 @@ _DEFAULTS = {
     "openai_key_env": "",  # the NAME of the environment variable that holds the key; empty: the provider's usual one
     "openai_vision": True,  # send screenshots to the model; turn off for models that cannot read images
     "confirm_terminal_commands": True,  # the AI needs your yes before it runs a command in a terminal (presses Return there)
-    "show_marker": True,  # draw a ring on the screen where the AI is about to click (needs the Omarchy overlay)
+    "show_marker": True,  # show a cursor arrow on the screen where the AI is about to click (needs the Omarchy overlay)
     "attach_screen": False,  # send a screenshot and the window list with each request (saves one model turn)
 }
 _CHOICES = {
