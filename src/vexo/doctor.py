@@ -65,7 +65,11 @@ def _ydotool_socket() -> bool:
     """Is ydotoold listening? It does not need systemd, so look for its socket."""
     runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     paths = [os.environ.get("YDOTOOL_SOCKET") or "", f"{runtime}/.ydotool_socket", "/tmp/.ydotool_socket"]
-    return any(p and os.path.exists(p) and stat.S_ISSOCK(os.stat(p).st_mode) for p in paths)
+
+    def mine(path: str) -> bool:  # a socket someone else made in /tmp does not count
+        return bool(path) and os.path.exists(path) and stat.S_ISSOCK(os.stat(path).st_mode) and os.stat(path).st_uid == os.getuid()
+
+    return any(mine(p) for p in paths)
 
 
 def _input() -> list[Check]:

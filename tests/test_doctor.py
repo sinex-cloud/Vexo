@@ -1,6 +1,7 @@
 """`vexo doctor`: what it checks and how it reports."""
 
 import json
+import os
 import subprocess
 import sys
 
@@ -203,3 +204,18 @@ def test_ydotool_socket_is_found_where_ydotoold_puts_it(monkeypatch, tmp_path):
     (tmp_path / "custom.sock").write_text("a plain file is not a socket")
     monkeypatch.setenv("YDOTOOL_SOCKET", str(tmp_path / "custom.sock"))
     assert doctor._ydotool_socket() is False
+
+
+def test_a_socket_owned_by_someone_else_is_not_ydotoold(monkeypatch, tmp_path):
+    import socket
+
+    monkeypatch.delenv("YDOTOOL_SOCKET", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    sock = socket.socket(socket.AF_UNIX)
+    sock.bind(str(tmp_path / ".ydotool_socket"))
+    try:
+        other_user = os.getuid() + 1
+        monkeypatch.setattr(doctor.os, "getuid", lambda: other_user)  # so the socket is not ours
+        assert doctor._ydotool_socket() is False
+    finally:
+        sock.close()
