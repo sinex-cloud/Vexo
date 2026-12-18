@@ -18,6 +18,7 @@ Wants=ydotool.service
 [Service]
 ExecStart="{python}" -m vexo run
 Environment=PYTHONUNBUFFERED=1
+NoNewPrivileges=yes
 Restart=on-failure
 RestartSec=5
 
@@ -31,7 +32,8 @@ def unit_path():
 
 
 def unit_text() -> str:
-    return UNIT.format(mark=MARK, python=sys.executable)
+    python = sys.executable.replace("%", "%%").replace("$", "$$")  # systemd expands both, even in quotes
+    return UNIT.format(mark=MARK, python=python)
 
 
 def _systemctl(*args: str) -> None:

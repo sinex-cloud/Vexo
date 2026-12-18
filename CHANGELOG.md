@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- The systemd unit sets `NoNewPrivileges=yes` and escapes `%` and `$` in the Python path.
 - Privacy: the data folder (`~/.local/share/vexo`, with your voice print and recordings) is now closed to other users of the machine (mode 700) and the voice print is mode 600. An older Vexo left the folder at 755 and the files at 644; the service fixes the folder when it starts.
 - `vexo doctor` finds a ydotool daemon that was started without systemd.
 - New fast commands (local, no AI): "next track", "previous song", "skip", "copy", "paste", "cut", "undo", "redo", "select all", "brightness up", "brightness down". In a terminal only copy and paste run, with the terminal keys, because ctrl+c and ctrl+z would stop the running program. Brightness never goes below 1.

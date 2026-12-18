@@ -5,6 +5,8 @@ import sys
 
 import pytest
 
+from vexo import service
+
 
 @pytest.fixture
 def systemd(tmp_path, monkeypatch):
@@ -70,3 +72,14 @@ def test_uninstall_survives_systemd_not_running(systemd, monkeypatch):
             raise subprocess.CalledProcessError(1, "systemctl")
     monkeypatch.setattr(service, "_systemctl", broken)
     assert "removed" in service.uninstall()
+
+
+def test_the_unit_cannot_gain_new_privileges():
+    assert "NoNewPrivileges=yes" in service.unit_text()
+
+
+def test_a_python_path_with_systemd_special_characters_is_escaped(monkeypatch):
+    """systemd expands % and $ even inside quotes, so a path such as /home/a%h/py would run something else."""
+    monkeypatch.setattr(service.sys, "executable", "/home/a%h/$HOME/py")
+    line = next(x for x in service.unit_text().splitlines() if x.startswith("ExecStart="))
+    assert line == 'ExecStart="/home/a%%h/$$HOME/py" -m vexo run'
