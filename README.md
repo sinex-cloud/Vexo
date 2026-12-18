@@ -151,6 +151,11 @@ Start with "Hey Vexo" or just "Vexo". For 20 seconds after a command or an answe
 | "volume up", "mute", "pause", "next track", "previous song", "skip" | sound and media |
 | "copy", "paste", "cut", "undo", "redo", "select all" | clipboard and editing (in a terminal only copy and paste, with the terminal keys) |
 | "brightness up", "brightness down" | screen brightness, never to black (needs `brightnessctl`) |
+| "volume 40" or "set the volume to 40" | sets the volume, never above 100% |
+| "zoom in", "zoom out", "reset zoom" | zoom the focused app |
+| "switch to Firefox", "go to the file manager" | focus an app that is already open (never launches one) |
+| "take a screenshot" | saves a PNG in `~/Pictures` and tells you where |
+| "what time is it", "what's the date", "battery level" | answered on the spot, no AI |
 | "stop", "thank you", "that's all" | stops the AI and puts Vexo to sleep (no wake phrase needed) |
 | "stop listening" / "start listening" | ignores commands / listens again |
 | "remember that as ..." | saves what the AI just did, so it [runs without the AI](#vexo-learns) next time |

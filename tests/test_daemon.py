@@ -225,3 +225,10 @@ def test_the_wake_shortcut_does_not_unmute():
     r.hear("Hey Vexo, stop listening")
     r.daemon.wake_now()
     assert r.daemon.mode() == "muted"
+
+
+def test_a_local_answer_is_shown_without_calling_the_ai():
+    notes = []
+    d = Daemon(FakeAgent(), execute=lambda a: "It is 09:41.", notify=notes.append, submit=lambda f: f(), timer=FakeTimer)
+    d.hear("Hey Vexo, what time is it", owner=lambda follow_up: True)
+    assert notes == ["It is 09:41."]

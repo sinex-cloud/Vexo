@@ -1,8 +1,10 @@
 """Common commands, matched and run locally without any AI."""
 
 import re
+import time
 from dataclasses import dataclass
 from difflib import SequenceMatcher
+from pathlib import Path
 
 from vexo import commands, config, desktop, process
 
@@ -12,6 +14,9 @@ class Action:
     name: str
     arg: str = ""
 
+
+POWER_DIR = Path("/sys/class/power_supply")
+PICTURES = Path.home() / "Pictures"
 
 _NUMBERS = dict(zip("one two three four five six seven eight nine ten".split(), map(str, range(1, 11)), strict=True))
 _NUM = r"(10|[1-9]|" + "|".join(_NUMBERS) + ")"
@@ -68,7 +73,16 @@ _PATTERNS = [
     (r"(copy|paste|cut|undo|redo)(?: that| this| it)?", "clip"),
     (r"select all", "clip_select_all"),
     (r"(?:turn )?(?:the )?brightness (up|down)", "brightness"),
+    (r"zoom (in|out)", "zoom"),
+    (r"reset zoom|zoom reset|actual size|zoom normal", "zoom_reset"),
+    (r"(?:set )?(?:the )?volume (?:to |at )?(\d{1,3})(?: percent)?", "volume_to"),
+    (r"(?:take (?:a )?)?screenshot", "screenshot"),
+    (r"what(?: s| is)? the time(?: is it)?|what time is it(?: now)?", "info_time"),
+    (r"what(?: s| is)?(?: the)? (?:date|day)(?: is it| it is)?(?: today)?|what day is it(?: today)?|today s date", "info_date"),
+    (r"(?:what(?: s| is) )?(?:the )?battery(?: level| percentage| status)?|how much battery(?: do i have| is left| left)?",
+     "info_battery"),
     (r"open (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "open"),
+    (r"(?:switch|go|jump) to (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "switch"),  # only an app that is already open
     (r"press (.+)", "press"),
 ]
 
@@ -133,6 +147,16 @@ def match(text: str) -> Action | None:
             return Action("clip", "select_all")
         elif name == "brightness":
             arg = "10%+" if arg == "up" else "10%-"
+        elif name == "switch" and re.search(rf"(?:^| ){_NUM}$", arg):
+            continue  # "go to page 3" is not an app, and "go to oxidation 1" may be a misheard workspace
+        elif name == "zoom":
+            return Action("press", "ctrl+equal" if arg == "in" else "ctrl+minus")
+        elif name == "zoom_reset":
+            return Action("press", "ctrl+0")
+        elif name == "volume_to":
+            return Action("volume", f"{min(int(arg), 100)}%")
+        elif name.startswith("info_"):
+            return Action("info", name.removeprefix("info_"))
         elif name == "press":
             arg = _keys(arg)
             if arg is None:
@@ -169,10 +193,43 @@ _RUN = {
 }
 
 
-def execute(action: Action) -> bool:
-    """False means "not handled here, give it to Claude"."""
+def _battery() -> str:
+    for battery in sorted(POWER_DIR.glob("BAT*")):
+        try:
+            level = (battery / "capacity").read_text().strip()
+            state = (battery / "status").read_text().strip().lower()
+        except OSError:
+            continue
+        return f"Battery {level}%, {state}."
+    return "No battery found."
+
+
+def _info(what: str) -> str:
+    """Answers that need no AI and no screen."""
+    if what == "time":
+        return time.strftime("It is %H:%M.")
+    if what == "date":
+        return time.strftime("%A, %B %d.")
+    return _battery()
+
+
+def _screenshot() -> str:
+    PICTURES.mkdir(parents=True, exist_ok=True)
+    path = PICTURES / time.strftime("vexo-%Y%m%d-%H%M%S.png")
+    process.run(["grim", str(path)])
+    return f"Screenshot saved to {path}"
+
+
+def execute(action: Action) -> bool | str:
+    """False means "not handled here, give it to Claude". A string means handled, and it is the answer to show."""
+    if action.name == "info":
+        return _info(action.arg)
+    if action.name == "screenshot":
+        return _screenshot()
     if action.name == "open":
         return desktop.open_app(action.arg)
+    if action.name == "switch":
+        return desktop.switch_to_app(action.arg)
     if action.name == "close_app":
         return desktop.close_app(action.arg)
     if action.name == "custom":

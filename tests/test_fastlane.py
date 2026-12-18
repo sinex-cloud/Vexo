@@ -138,7 +138,7 @@ def test_misheard_workspace_before_a_number(said, n):
     assert fastlane.match(said) == fastlane.Action("workspace", n)
 
 
-@pytest.mark.parametrize("said", ["go to page 3", "go to chapter 2", "oxidation 1", "volume 5", "go to vocation"])
+@pytest.mark.parametrize("said", ["go to page 3", "go to chapter 2", "oxidation 1"])
 def test_other_things_with_a_number_are_not_workspaces(said):
     assert fastlane.match(said) is None
 
@@ -256,3 +256,61 @@ def test_phrases_that_mean_stop_are_reserved(phrase):
 
 def test_ordinary_phrases_are_not_reserved():
     assert fastlane.reserved("lock the screen") is False
+
+
+@pytest.mark.parametrize("text,action", [
+    ("zoom in", Action("press", "ctrl+equal")), ("Zoom out.", Action("press", "ctrl+minus")),
+    ("reset zoom", Action("press", "ctrl+0")), ("actual size", Action("press", "ctrl+0")),
+    ("switch to firefox", Action("switch", "firefox")), ("go to the file manager", Action("switch", "file manager")),
+    ("volume 5", Action("volume", "5%")),
+    ("set the volume to 40", Action("volume", "40%")), ("volume 70 percent", Action("volume", "70%")),
+    ("volume to 150", Action("volume", "100%")),  # never louder than full
+    ("take a screenshot", Action("screenshot")), ("screenshot", Action("screenshot")),
+    ("what time is it", Action("info", "time")), ("What's the time?", Action("info", "time")),
+    ("what is the date", Action("info", "date")), ("what day is it today", Action("info", "date")),
+    ("battery level", Action("info", "battery")), ("how much battery do I have", Action("info", "battery")),
+])
+def test_more_commands_run_locally(text, action):
+    assert match(text) == action
+
+
+@pytest.mark.parametrize("text", ["go to sleep", "go to workspace 3", "go to the next tab", "switch to workspace two",
+                                  "go to the top of the page", "what time does the movie start"])
+def test_the_new_phrases_do_not_steal_older_commands(text):
+    assert match(text) is None or match(text).name not in ("open", "switch")
+
+
+def test_time_and_date_answer_without_the_ai():
+    assert fastlane.execute(Action("info", "time")).startswith("It is ")
+    assert len(fastlane.execute(Action("info", "date"))) > 8
+
+
+def test_battery_reads_the_system_and_says_when_there_is_none(tmp_path, monkeypatch):
+    monkeypatch.setattr(fastlane, "POWER_DIR", tmp_path)
+    assert fastlane.execute(Action("info", "battery")) == "No battery found."
+    (tmp_path / "BAT0").mkdir()
+    (tmp_path / "BAT0" / "capacity").write_text("57\n")
+    (tmp_path / "BAT0" / "status").write_text("Discharging\n")
+    assert fastlane.execute(Action("info", "battery")) == "Battery 57%, discharging."
+
+
+def test_screenshot_saves_a_file_and_says_where(tmp_path, monkeypatch):
+    ran = []
+    monkeypatch.setattr(fastlane, "PICTURES", tmp_path)
+    monkeypatch.setattr(fastlane.process, "run", lambda argv, **kw: ran.append(argv) or "")
+    said = fastlane.execute(Action("screenshot"))
+    assert ran[0][0] == "grim" and ran[0][1].startswith(str(tmp_path)) and ran[0][1].endswith(".png")
+    assert said.startswith("Screenshot saved")
+
+
+def test_switch_focuses_a_window_that_is_open_and_never_launches_anything(monkeypatch):
+    seen = []
+    monkeypatch.setattr(fastlane.desktop, "switch_to_app", lambda name: seen.append(name) or False)
+    monkeypatch.setattr(fastlane.desktop, "open_app", lambda name: seen.append("LAUNCHED") or True)
+    assert fastlane.execute(Action("switch", "vocation")) is False  # not open: the AI gets it
+    assert seen == ["vocation"]
+
+
+def test_go_to_something_that_is_not_an_app_is_left_to_the_ai():
+    assert match("go to vocation") == Action("switch", "vocation")
+    assert match("go to page 3") is None

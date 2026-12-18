@@ -254,6 +254,16 @@ def focus_app(window_class: str) -> bool:
     return True
 
 
+def switch_to_app(name: str) -> bool:
+    """Focus the app's most recently used window. False if the app is unknown or has no window (it is not launched)."""
+    app = _find_app(name)
+    mine = _windows_of(app) if app else []
+    if not mine:
+        return False
+    focus_window(min(mine, key=lambda w: w.get("focusHistoryID", 99))["address"])
+    return True
+
+
 def close_app(name: str) -> bool:
     """Close the app's most recently used window. False if unknown or not open."""
     app = _find_app(name)

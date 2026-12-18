@@ -207,7 +207,10 @@ class Daemon:
             return
         if action:
             try:
-                if self.execute(action):
+                done = self.execute(action)
+                if done:
+                    if isinstance(done, str):  # a local answer, such as the time
+                        self.notify(done)
                     self._record(command, action_steps(action))
                     self._log_delay("done")
                     return
