@@ -172,7 +172,7 @@ Make a phrase run any program, instantly and with no AI. Put them in `~/.config/
 
 Then say "Hey Vexo, lock the screen". The text form is split into words like a shell would, but no shell runs it (no pipes, no `&&`, no `$VARIABLES`):
 use a list, or a small script, for anything more. Your commands win over the built-in ones with the same words, except "stop", "sleep" and the other ways
-of telling Vexo you are done. A mistake in one entry skips that entry and shows in `vexo config` and `vexo doctor`. Restart Vexo after you edit the file.
+of telling Vexo you are done. A mistake in one entry skips that entry and shows in `vexo config` and `vexo doctor`. A file that other users can write to is refused, because these programs run as you. Restart Vexo after you edit the file.
 
 ## Vexo learns
 

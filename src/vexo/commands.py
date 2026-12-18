@@ -7,6 +7,7 @@
 A text command is split into words like a shell would, but no shell runs it: no pipes, no `$VARIABLES`, no `&&`.
 A mistake in one entry skips that entry and never stops Vexo."""
 
+import os
 import re
 import shlex
 import tomllib
@@ -45,6 +46,8 @@ def load(
     """The commands in the file, and a plain sentence for everything wrong with it."""
     try:
         with path.open("rb") as f:
+            if os.fstat(f.fileno()).st_mode & 0o022:  # these programs run as you, on your voice
+                return {}, [f"{path.name} is writable by other users, so none of its commands are used: chmod go-w {path}"]
             table = tomllib.load(f).get("commands", {})
     except FileNotFoundError:
         return {}, []

@@ -64,3 +64,13 @@ def test_too_many_commands_are_cut(tmp_path):
     lines = "\n".join(f'"cmd {n}" = "ls"' for n in range(80))
     found, problems = commands.load(write(tmp_path, f"[commands]\n{lines}\n"))
     assert len(found) == commands.MAX_COMMANDS and any("at most" in p for p in problems)
+
+
+def test_a_file_that_others_can_write_is_not_trusted(tmp_path):
+    """The commands run as you when you speak, so a file another user could change is refused."""
+    path = write(tmp_path, '[commands]\n"good" = "ls"\n')
+    path.chmod(0o666)
+    found, problems = commands.load(path)
+    assert found == {} and len(problems) == 1 and "writable by other users" in problems[0]
+    path.chmod(0o644)
+    assert commands.load(path)[0] == {"good": ["ls"]}
