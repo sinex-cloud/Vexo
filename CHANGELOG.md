@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- `install.sh`: installs the `vexo` command with `uv tool install` and lists missing system tools (never uses sudo). Dry run tested; the real install from GitHub is not yet tested on a clean machine.
 - Models are downloaded only after you agree (`vexo setup`, `vexo download-models`); the service never downloads.
 - `vexo install-overlay`: one command to install the V overlay; the plugin now ships inside the package.
 - `vexo setup`: a guided first run (check, microphone, voice, AI choice, start at login).
