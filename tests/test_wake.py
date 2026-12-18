@@ -168,3 +168,19 @@ def test_voice_check(tmp_path, monkeypatch):
     assert wake.is_owner(pcm)
     monkeypatch.setattr(wake, "embed", lambda _: np.array([0.0, 1.0]))
     assert not wake.is_owner(pcm)
+
+
+@pytest.mark.parametrize("said,command", [
+    ("Okay, Vexo, I want you to search for Colonel Hunter", "I want you to search for Colonel Hunter"),
+    ("Okay, Vexo close this tab and go back to the first tab", "close this tab and go back to the first tab"),
+    ("OK Vexo open the browser", "open the browser"),
+    ("Hello Vexo, scroll down", "scroll down"),
+    ("alexo, open the browser", "open the browser"),  # Whisper heard "Vexo" as "alexo" in a real test
+])
+def test_natural_ways_to_call_it_wake_it(said, command):
+    assert strip_wake(said) == command
+
+
+@pytest.mark.parametrize("said", ["Okay, open the browser", "Hello there", "alexa, open the browser", "okay"])
+def test_other_words_do_not_wake_it(said):
+    assert strip_wake(said) is None

@@ -16,7 +16,7 @@ VOICE_FILE = DATA_DIR / "voice.npy"
 MODEL_FILE = DATA_DIR / "speaker.onnx"
 MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
              "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx")
-_LEADS = {"hey", "hay", "hei", "hi"}
+_LEADS = {"hey", "hay", "hei", "hi", "hello", "okay", "ok", "yo"}
 _extractor = None
 
 
@@ -28,7 +28,7 @@ def strip_wake(text: str) -> str | None:
         return None
     start = 1 if lead and words[0][0].lower() in _LEADS else 0
     alone = bool(lead) and start == 0  # just "Vexo": one word, and a closer spelling
-    best, end = (0.7 if alone else 0.65), None  # how close a spelling must be
+    best, end = (0.66 if alone else 0.65), None  # how close a spelling must be
     for count in (1,) if alone else (1, 2):  # Whisper may split the name: "vex oh"
         part = words[start:start + count]
         if len(part) == count:

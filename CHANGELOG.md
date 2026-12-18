@@ -6,6 +6,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - `install.sh`: installs the `vexo` command with `uv tool install` and lists missing system tools (never uses sudo). Dry run tested; the real install from GitHub is not yet tested on a clean machine.
 - Short replies (3 words or fewer, such as "yes") get a softer voice check (`short_threshold`), because one word gives the voice model little to work on.
 - `vexo run --debug` also shows speech that was ignored for lack of the wake phrase.
+- Waking also works with "Okay Vexo", "OK Vexo", "Hello Vexo" and "Yo Vexo", and when Whisper hears the name as "alexo" (both found in real recordings).
 - Models are downloaded only after you agree (`vexo setup`, `vexo download-models`); the service never downloads.
 - `vexo install-overlay`: one command to install the V overlay; the plugin now ships inside the package.
 - `vexo setup`: a guided first run (check, microphone, voice, AI choice, start at login).
