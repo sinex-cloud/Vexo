@@ -46,7 +46,7 @@ def test_download_rejects_a_file_with_the_wrong_checksum(monkeypatch, tmp_path):
     monkeypatch.setattr(wake, "DATA_DIR", tmp_path)
     monkeypatch.setattr(wake.urllib.request, "urlretrieve", lambda url, dest: open(dest, "wb").write(b"not the model"))
     with pytest.raises(RuntimeError, match="checksum"):
-        wake._download_model()
+        wake.download_model()
     assert not wake.MODEL_FILE.exists() and not list(tmp_path.glob("*.part"))
 
 
@@ -55,7 +55,7 @@ def test_download_keeps_a_file_with_the_right_checksum(monkeypatch, tmp_path):
     monkeypatch.setattr(wake, "DATA_DIR", tmp_path)
     monkeypatch.setattr(wake, "MODEL_SHA256", wake.hashlib.sha256(b"model").hexdigest())
     monkeypatch.setattr(wake.urllib.request, "urlretrieve", lambda url, dest: open(dest, "wb").write(b"model"))
-    wake._download_model()
+    wake.download_model()
     assert wake.MODEL_FILE.read_bytes() == b"model"
 
 
@@ -67,7 +67,7 @@ def test_download_network_failure_is_a_clear_error(monkeypatch, tmp_path):
         raise OSError("network is unreachable")
     monkeypatch.setattr(wake.urllib.request, "urlretrieve", offline)
     with pytest.raises(RuntimeError, match="could not download"):
-        wake._download_model()
+        wake.download_model()
 
 
 def test_the_pinned_checksum_matches_the_model_in_use():

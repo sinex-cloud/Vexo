@@ -52,10 +52,23 @@ def cmd_mic() -> None:
 
 def cmd_setup() -> None:
     """The first-run guide: check, microphone, voice, AI choice, start at login."""
-    from vexo import service, wake, wizard
+    from vexo import models, service, wake, wizard
 
     sys.exit(wizard.run(mic=cmd_mic, enroll=wake.enroll, enrolled=wake.VOICE_FILE.exists,
-                        install=lambda: service.install(now=True)))
+                        install=lambda: service.install(now=True),
+                        models=lambda ask, say: models.ensure(ask, say, True)))
+
+
+def cmd_download_models(yes: bool) -> None:
+    """Download the models Vexo needs, after asking (or without asking, with --yes)."""
+    from vexo import models
+
+    if not models.missing():
+        print("All models are already downloaded.")
+        return
+    if not models.ensure((lambda prompt: "y") if yes else input, print, True):
+        sys.exit("vexo: the models were not downloaded")
+    print("Done.")
 
 
 def cmd_config() -> None:
@@ -115,6 +128,8 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="vexo")
     p.add_argument("--version", action="version", version=f"vexo {_version()}")
     sub = p.add_subparsers(dest="cmd", required=True)
+    dl = sub.add_parser("download-models", help="download the speech and voice-check models (asks first)")
+    dl.add_argument("--yes", action="store_true", help="do not ask")
     sub.add_parser("setup", help="first run: check everything, record your voice, start at login")
     sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
     sub.add_parser("once", help="listen for one sentence and run it")
@@ -160,6 +175,8 @@ def main(argv: list[str] | None = None) -> None:
             print(service.install(args.now, args.force) if args.cmd == "install-service" else service.uninstall())
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             sys.exit(f"vexo: {e}")
+    elif args.cmd == "download-models":
+        cmd_download_models(args.yes)
     elif args.cmd == "setup":
         cmd_setup()
     elif args.cmd == "say":

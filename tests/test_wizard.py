@@ -9,12 +9,12 @@ def answers(*given):
 
 
 class Run:
-    def __init__(self, *given, checks=None, enrolled=False):
+    def __init__(self, *given, checks=None, enrolled=False, models=None):
         self.said, self.calls = [], []
         self.code = wizard.run(
             answers(*given), self.said.append, mic=lambda: self.calls.append("mic"), enroll=lambda: self.calls.append("enroll"),
             enrolled=lambda: enrolled, install=lambda: self.calls.append("install") or "service installed",
-            checks=lambda: checks if checks is not None else [doctor.Check("python", doctor.OK, "3.12")])
+            checks=lambda: checks if checks is not None else [doctor.Check("python", doctor.OK, "3.12")], models=models)
 
     @property
     def text(self):
@@ -51,3 +51,14 @@ def test_each_ai_gets_its_advice_and_a_typo_is_explained():
     assert 'provider = "openrouter"' in Run("n", "n", "OpenRouter", "n").text
     assert "GEMINI_API_KEY" in Run("n", "n", "gemini", "n").text
     assert "unknown choice 'gpt'" in Run("n", "n", "gpt", "n").text
+
+
+def test_declined_models_stop_setup_before_anything_else():
+    r = Run(models=lambda ask, say: False)
+    assert r.code == 1 and r.calls == [] and "cannot listen without them" in r.text
+
+
+def test_models_are_asked_about_after_the_system_check():
+    asked = []
+    r = Run("y", "y", "claude", "y", models=lambda ask, say: asked.append(1) or True)
+    assert asked == [1] and r.code == 0

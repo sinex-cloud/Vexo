@@ -93,15 +93,15 @@ def _models() -> list[Check]:
     if wake.MODEL_FILE.exists():
         checks.append(Check("speaker model", OK, "downloaded"))
     else:
-        checks.append(Check("speaker model", WARN, "will be downloaded (about 26 MB) the first time you run vexo enroll",
-                            "vexo enroll"))
+        checks.append(Check("speaker model", WARN, "not downloaded yet (about 26 MB)",
+                            "vexo download-models"))
     checks.append(Check("your voice", OK, "enrolled") if wake.VOICE_FILE.exists() else Check(
         "your voice", WARN, "not enrolled, so anyone can wake Vexo", "vexo enroll"))
     hub = os.path.join(os.environ.get("HF_HOME") or os.path.expanduser("~/.cache/huggingface"), "hub")
     cached = os.path.isdir(hub) and any(name.startswith("models--Systran--faster-whisper") for name in os.listdir(hub))
     checks.append(Check("speech model", OK, "downloaded") if cached else Check(
-        "speech model", WARN, "will be downloaded (75 to 500 MB) the first time Vexo starts",
-        "run vexo once while online"))
+        "speech model", WARN, "not downloaded yet (150 to 500 MB)",
+        "vexo download-models"))
     return checks
 
 

@@ -49,7 +49,7 @@ def _sha256(path) -> str:
     return digest.hexdigest()
 
 
-def _download_model() -> None:
+def download_model() -> None:
     """Fetch the speaker model once, and refuse a file that is not the expected one."""
     if MODEL_FILE.exists():
         return
@@ -74,7 +74,7 @@ def embed(pcm: np.ndarray) -> np.ndarray:
     if _extractor is None:
         import sherpa_onnx
 
-        _download_model()
+        download_model()
         _extractor = sherpa_onnx.SpeakerEmbeddingExtractor(
             sherpa_onnx.SpeakerEmbeddingExtractorConfig(model=str(MODEL_FILE)))
     stream = _extractor.create_stream()

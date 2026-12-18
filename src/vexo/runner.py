@@ -96,8 +96,11 @@ def reopen_mic(attempt: int, daemon):
     return metered(audio.frames(), daemon)
 
 def run(record: bool = False) -> None:
-    from vexo import config, status
+    from vexo import config, models, status
     from vexo.log import log
+
+    if not models.ensure(input, print, sys.stdin.isatty()):
+        sys.exit("vexo: the models are missing")
 
     for problem in config.problems:
         log.warning(f"config: {problem}")

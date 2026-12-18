@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Models are downloaded only after you agree (`vexo setup`, `vexo download-models`); the service never downloads.
 - `vexo install-overlay`: one command to install the V overlay; the plugin now ships inside the package.
 - `vexo setup`: a guided first run (check, microphone, voice, AI choice, start at login).
 - `vexo wake`: a key that makes Vexo listen without the wake phrase.

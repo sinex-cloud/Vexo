@@ -114,6 +114,13 @@ def load():
     return _model
 
 
+def wanted_model() -> str:
+    """The speech model `load()` will ask for first on this machine right now (GPU, or CPU on battery, or CPU)."""
+    if use_gpu():
+        return model_name("cuda")
+    return model_name("battery" if settings["speech_device"] == "auto" and on_battery() else "cpu")
+
+
 def prepare(pcm: np.ndarray) -> np.ndarray:
     """Float audio, brought up to a good level: Whisper hears quiet speech badly.
 

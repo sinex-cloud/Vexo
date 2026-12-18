@@ -90,7 +90,8 @@ uv run vexo setup       # checks everything, tests the mic, records your voice, 
 uv run vexo run         # or try it in a terminal. Say "Hey Vexo, open the browser". Ctrl+C quits
 ```
 
-`vexo setup` asks before each step and tells you how to fix anything missing. The same steps one by one: `vexo doctor`, `vexo mic`, `vexo enroll`.
+`vexo setup` asks before each step and tells you how to fix anything missing. The same steps one by one: `vexo doctor`, `vexo download-models`, `vexo mic`, `vexo enroll`.
+The first run downloads two models after asking (the speech model, 150 to 500 MB, and the voice-check model, 26 MB). Nothing is downloaded without your yes, and the background service never downloads: it only tells you to run `vexo setup`.
 
 <details>
 <summary><b>One-time setup for <code>ydotool</code> (mouse and keyboard)</b></summary>
