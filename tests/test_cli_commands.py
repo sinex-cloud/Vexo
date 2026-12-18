@@ -59,7 +59,8 @@ def test_mic_reports_the_level(monkeypatch, capsys):
     monkeypatch.setattr(audio, "frames", _Mic)
     monkeypatch.setattr(audio, "mic_verdict", lambda pcm: f"verdict for {len(pcm)} samples")
     cli.main(["mic"])
-    assert f"verdict for {int(5 * audio.RATE / audio.FRAME) * audio.FRAME} samples" in capsys.readouterr().out  # 5 s of whole frames
+    five_seconds = int(5 * audio.RATE / audio.FRAME) * audio.FRAME  # whole frames
+    assert f"verdict for {five_seconds} samples" in capsys.readouterr().out
 
 
 def test_enroll_command_runs_the_enrollment(monkeypatch):
