@@ -6,6 +6,8 @@ import time
 
 for line in sys.stdin:
     text = json.loads(line)["message"]["content"]
+    if isinstance(text, list):  # a screenshot and the request were sent together
+        text = "[with screen] " + next(b["text"] for b in text if b["type"] == "text")
     if "hang" in sys.argv:
         time.sleep(30)
     print(json.dumps({"type": "system"}), flush=True)

@@ -3,6 +3,7 @@
 Another AI can replace it by offering ask, stop and reset.
 """
 
+import base64
 import json
 import os
 import queue
@@ -14,6 +15,7 @@ import time
 
 from vexo.config import DATA_DIR, INSTRUCTIONS_FILE, settings
 from vexo.daemon import AgentError, is_question
+from vexo.log import log
 
 MAX_TURNS = 20  # then start over, so old context does not slow it down
 
@@ -29,6 +31,10 @@ PROMPT = (
     "unless a tool did it; if you have no way to do it, say so. The user may talk to other people "
     "nearby: if the text is not a request for you or an answer to your question, or it is unclear, reply "
     'exactly IGNORE. Ask only yes/no questions, never open ones like "what should I do?".'
+)
+SEES_THE_SCREEN = (
+    " Each request may come with a screenshot of the screen as it is now and a list of the open windows: "
+    "use them, and do not take another screenshot before your first action."
 )
 
 
@@ -64,7 +70,7 @@ def command() -> list[str]:
         "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
         "--setting-sources", "", "--strict-mcp-config", "--mcp-config", json.dumps(tools),
         "--tools", "", "--allowedTools", "mcp__vexo", "--no-session-persistence",
-        "--system-prompt", PROMPT + instructions(),
+        "--system-prompt", PROMPT + (SEES_THE_SCREEN if settings["attach_screen"] else "") + instructions(),
     ]
 
 
@@ -79,6 +85,8 @@ class Claude:
         self.argv, self.timeout = argv or command(), timeout
         self.proc = None
         self.on_step = None  # on_step("Clicking"): what Claude is doing right now
+        self.look = None  # look() -> (jpeg bytes, windows as text): sent with each request, so no turn is spent looking
+        self.last: dict = {}  # how the last request went: seconds, model turns, token usage
         self.turns = 0
         self._lines: queue.Queue = queue.Queue()
 
@@ -120,12 +128,26 @@ class Claude:
 
     reset = stop
 
+    def _content(self, text: str):
+        """The request as text, or with the screen attached when `look` is set. A failed look never blocks a request."""
+        if not self.look:
+            return text
+        try:
+            jpeg, windows = self.look()
+        except Exception as e:  # any failure: the model can still call its screenshot tool
+            log.warning(f"could not attach the screen: {e}")
+            return text
+        data = base64.b64encode(jpeg).decode()
+        image = {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}}
+        return [image, {"type": "text", "text": f"Open windows:\n{windows}\n\nRequest: {text}"}]
+
     def ask(self, text: str) -> str:
         if self.turns >= MAX_TURNS:
             self.stop()
         self.start()
         proc, lines = self.proc, self._lines
-        message = {"type": "user", "message": {"role": "user", "content": text}}
+        message = {"type": "user", "message": {"role": "user", "content": self._content(text)}}
+        started = time.monotonic()
         try:
             proc.stdin.write(json.dumps(message) + "\n")
             proc.stdin.flush()
@@ -143,6 +165,8 @@ class Claude:
                     raise AgentError(answer)
                 # never throw away a conversation that is waiting for a yes
                 self.turns = 0 if is_question(answer) else self.turns + 1
+                self.last = {"seconds": time.monotonic() - started, "turns": reply.get("num_turns"),
+                             "usage": reply.get("usage")}
                 return answer
             raise AgentError("claude stopped")
         except queue.Empty:

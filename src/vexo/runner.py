@@ -126,6 +126,8 @@ def _listen(record: bool) -> None:
     is_speech = audio.speech_detector()
     agent = Claude()
     agent.on_step = lambda text: status._safely(status.step, text)
+    if settings["attach_screen"]:
+        agent.look = desktop.look
     daemon = Daemon(agent, notify=announce, verbose=record, publish=status.publish)
     signal.signal(signal.SIGUSR1, lambda *_: daemon.stop_now())  # the stop shortcut
     agent.warm_up(announce)  # so the first request does not wait for it

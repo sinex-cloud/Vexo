@@ -30,6 +30,7 @@ _DEFAULTS = {
     "show_heard": False,  # a popup with what it heard, for every command (the overlay shows its state)
     "popups": False,  # also send replies as desktop popups; the overlay shows them already
     "claude_model": "sonnet",
+    "attach_screen": False,  # send a screenshot and the window list with each request (saves one model turn)
 }
 _CHOICES = {"speech_device": ("auto", "cuda", "cpu")}
 _SECONDS = ("window", "ask_window", "silence", "continue_wait", "hold")  # must be zero or more

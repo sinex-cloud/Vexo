@@ -8,6 +8,7 @@ import pytest
 
 from vexo import agent
 from vexo.agent import Claude, command, environment, step_text
+from vexo.config import settings
 from vexo.daemon import AgentError
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_claude.py"))]
@@ -88,3 +89,38 @@ def test_your_instructions_join_the_prompt(tmp_path, monkeypatch):
     assert "My browser is Zen." in agent.command()[-1]
     rules.write_text("x" * 5000)
     assert len(agent.instructions()) < 2200
+
+
+def test_without_a_look_the_request_is_plain_text():
+    agent = Claude(FAKE)
+    assert agent.ask("open firefox") == "ok: open firefox"
+
+
+def test_with_a_look_the_screen_and_windows_travel_with_the_request():
+    agent = Claude(FAKE)
+    agent.look = lambda: (b"\xff\xd8jpeg", "- firefox: Docs (workspace 2, address 0xab) [focused]")
+    answer = agent.ask("scroll down")
+    assert answer.startswith("ok: [with screen]") and "firefox: Docs" in answer and "Request: scroll down" in answer
+    agent.stop()
+
+
+def test_a_screen_that_cannot_be_read_does_not_block_the_request():
+    def broken():
+        raise OSError("grim is not installed")
+    agent = Claude(FAKE)
+    agent.look = broken
+    assert agent.ask("scroll down") == "ok: scroll down"
+
+
+def test_the_request_records_how_it_went():
+    agent = Claude(FAKE)
+    agent.ask("hi")
+    assert agent.last["seconds"] >= 0 and set(agent.last) == {"seconds", "turns", "usage"}
+    agent.stop()
+
+
+def test_the_prompt_mentions_the_screen_only_when_it_is_attached(monkeypatch):
+    monkeypatch.setitem(settings, "attach_screen", False)
+    assert "screenshot of the screen as it is now" not in " ".join(command())
+    monkeypatch.setitem(settings, "attach_screen", True)
+    assert "screenshot of the screen as it is now" in " ".join(command())

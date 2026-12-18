@@ -180,6 +180,16 @@ def screenshot() -> bytes:
     return _run(["grim", "-s", "1", "-o", _monitor()["name"], "-t", "jpeg", "-q", "70", "-"], binary=True)
 
 
+def look() -> tuple[bytes, str]:
+    """What a model needs to start acting at once: a screenshot and the open windows, as text."""
+    rows = []
+    for w in sorted(windows(), key=lambda w: w.get("focusHistoryID", 99))[:25]:
+        focused = " [focused]" if w.get("focusHistoryID") == 0 else ""
+        rows.append(f"- {w.get('class', '?')}: {str(w.get('title', ''))[:80]} "
+                    f"(workspace {w.get('workspace', {}).get('id', '?')}, address {w.get('address', '?')}){focused}")
+    return screenshot(), "\n".join(rows) or "(no windows)"
+
+
 def _default_app(kind: str, apps: list[App]) -> App | None:
     desktop_id = ""
     for command in _DEFAULT_APPS[kind]:
