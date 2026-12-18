@@ -278,6 +278,22 @@ Your own rules for the AI go in `~/.config/vexo/instructions.txt` (up to 2000 ch
 </details>
 
 <details>
+<summary><b>Common problems</b></summary>
+
+| You see | Why | Fix |
+|---|---|---|
+| `GPU unavailable, using the CPU` | The NVIDIA libraries are not installed. Vexo still works, a little slower (about 0.3 s with `base.en`, 0.9 s with `small.en` on a 20-core laptop). | Optional, about 2 GB: `uv sync --extra gpu` in the repo folder. |
+| It ignores you (`voice match 0.3x (ignored)` in the log) | Your voice scores below `speaker_threshold`, often with a different mic or a noisy room. | Run `vexo enroll` again in the same place you use it, or lower `speaker_threshold` a little. |
+| Other people can wake it | The threshold is too low. | Raise `speaker_threshold`, then `vexo enroll` again. |
+| Clicks and keys do nothing | The `ydotool` daemon is not running. | `systemctl --user enable --now ydotool` |
+| No V on screen | The overlay is not installed or the shell has not loaded it. | `vexo install-overlay --now` (Omarchy only; elsewhere replies are desktop popups). |
+| `vexo: the models are missing` | The speech or voice-check model was never downloaded (the service does not download). | `vexo download-models` |
+| Mishears names (Vercel, Zsh) | The small speech models do not know rare words. | Say it as a command to the AI ("open the browser and go to vercel dot com"), or try `speech_model = "small.en"`. |
+
+Still stuck? `vexo doctor --json` output helps a lot in a bug report.
+</details>
+
+<details>
 <summary><b>Check and debug</b></summary>
 
 ```bash
