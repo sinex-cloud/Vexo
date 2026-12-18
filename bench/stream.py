@@ -21,7 +21,10 @@ def run() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
                             env=environment(), cwd=DATA_DIR, start_new_session=True)
-    send = lambda text: proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
+
+    def send(text: str) -> None:
+        proc.stdin.write(json.dumps({"type": "user", "message": {"role": "user", "content": text}}) + "\n")
+
     send("Answer with the single word: ready")  # warm-up, not measured
     proc.stdin.flush()
     for line in proc.stdout:
