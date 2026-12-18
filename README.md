@@ -81,7 +81,7 @@ there are no popups. It ignores clicks and hides when Vexo is not running. It ne
 
 ## Quick start
 
-You need Hyprland on Wayland, [`uv`](https://docs.astral.sh/uv/), `grim`, `wtype`, `ydotool` and, for the default AI, [Claude Code](https://claude.com/claude-code) signed in.
+You need Hyprland (or Sway) on Wayland, [`uv`](https://docs.astral.sh/uv/), `grim`, `wtype`, `ydotool` and, for the default AI, [Claude Code](https://claude.com/claude-code) signed in.
 
 ```bash
 git clone https://github.com/sinex-cloud/Vexo.git && cd Vexo
@@ -218,7 +218,10 @@ try to trick it, so keep it away from anything you would not let a stranger type
 ## What it runs on
 
 - **Hyprland on Wayland with PipeWire.** Tested on Hyprland 0.57 with the Lua config (Omarchy 4.6). Older Hyprland is supported through a
-  second command syntax chosen automatically, but only tested against a stand-in `hyprctl`. Sway, GNOME and KDE are not supported yet.
+  second command syntax chosen automatically, but only tested against a stand-in `hyprctl`.
+- **Sway (new, experimental).** Window and workspace control works through `swaymsg`. It is tested against a real headless Sway in CI-style
+  tests, but nobody has used it on a real Sway session yet. Vexo picks the compositor by itself; to force one, set `compositor = "sway"` in the config.
+  GNOME and KDE are not supported yet.
 - **CPU or NVIDIA GPU for speech.** Measured on a 20-core laptop: `base.en` about 0.3 s a sentence, `small.en` about 0.9 s on the CPU.
   Slower CPUs will be slower (not measured). AMD and Intel GPUs run in CPU mode.
 
@@ -245,8 +248,8 @@ nothing goes anywhere unless it starts with the wake phrase and passes the voice
 **What does it cost?** Vexo is free and open source. The AI costs whatever your plan or API key costs; Claude through your Claude plan uses its limits.
 Looking at the screen uses more of them than plain questions do.
 
-**Why only Hyprland?** Moving windows and workspaces is different on every Wayland desktop, and so far there is one backend. Sway and X11 are next,
-then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
+**Why only Hyprland and Sway?** Moving windows and workspaces is different on every Wayland desktop, so each one needs its own backend.
+Hyprland is done and Sway is built but new. X11 is next, then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
 
 **Can it do something dangerous?** It can click and type like you can. Closing a window and the close and delete shortcuts (`ctrl+w`, `alt+F4`, `Delete` ...)
 are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it. Sending, paying and installing are not locked yet:

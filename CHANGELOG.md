@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Experimental Sway support: window and workspace control through `swaymsg`, chosen automatically (or set `compositor`). Tested against a real headless Sway, not yet on a real session. `vexo doctor` now reports which compositor it found and only warns when there is none.
 - `install.sh`: installs the `vexo` command with `uv tool install` and lists missing system tools (never uses sudo). Dry run tested; the real install from GitHub is not yet tested on a clean machine.
 - Short replies (3 words or fewer, such as "yes") get a softer voice check (`short_threshold`), because one word gives the voice model little to work on.
 - `vexo run --debug` also shows speech that was ignored for lack of the wake phrase.

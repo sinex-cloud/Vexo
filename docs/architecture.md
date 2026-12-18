@@ -31,7 +31,9 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `learn/` | Vexo learns: `store.py` keeps routines on disk and decides which steps may be saved; `replay.py` runs them on the desktop with no AI. The Daemon saves "remember that as ..." and tries a routine before asking the AI. |
 | `safety.py` | The lock on irreversible actions: the Daemon records your yes, the tools take it back out once to allow one close or delete. |
 | `tools.py` | The MCP tools the model may call: screenshot, click, type, keys, windows, open app. |
-| `desktop.py` | Every call that looks at or controls the desktop (Hyprland, `ydotool`, `wtype`, `grim`, `wpctl`). |
+| `desktop.py` | Every call that looks at or controls the desktop (`ydotool`, `wtype`, `grim`, `wpctl`). Window and workspace calls go to the compositor backend. |
+| `compositor/` | One module per compositor (`hyprland.py`, `sway.py`) with the same functions: windows, focus, workspaces, close, fullscreen, cursor. `current()` picks one. |
+| `process.py` | The one place that runs outside programs, so tests can replace it. |
 | `apps.py` | Finds apps by name from desktop entries. |
 | `status.py` | Writes `$XDG_RUNTIME_DIR/vexo/state.json` for the overlay; detects whether the overlay is installed. |
 | `config.py` | Settings with validation; unknown or wrong keys warn and fall back to defaults. |
