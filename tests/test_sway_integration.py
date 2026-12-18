@@ -9,8 +9,10 @@ import time
 
 import pytest
 
-from vexo import compositor
+from vexo import compositor, desktop
 from vexo.compositor import sway
+
+_REAL_ACTIVE_ADDRESS = desktop.active_address  # the shared fixtures replace it in every test
 
 pytestmark = pytest.mark.skipif(not (shutil.which("sway") and shutil.which("foot")), reason="needs sway and foot")
 
@@ -103,3 +105,35 @@ def test_a_refused_command_is_an_error(session):
     session("vexo-one")
     with pytest.raises(RuntimeError, match="swaymsg"):
         sway.focus_window("999999")
+
+
+def test_fast_commands_move_a_window_between_workspaces_on_sway(session):
+    """The whole path: spoken text, fast lane, desktop facade, Sway backend, a real compositor."""
+    from vexo import fastlane
+
+    one = session("vexo-one")
+    assert fastlane.execute(fastlane.match("move this to workspace three"))
+    moved = _until(
+        lambda: next((w for w in sway.windows() if w["address"] == one["address"] and w["workspace"]["id"] == 3), None)
+    )
+    assert moved["workspace"]["name"] == "3"
+    assert fastlane.execute(fastlane.match("workspace one"))
+    assert fastlane.execute(fastlane.match("workspace three"))
+    assert sway.active()["address"] == one["address"]
+
+
+def test_the_facade_knows_the_focused_window_and_whether_it_is_a_terminal(session, monkeypatch):
+    monkeypatch.setattr(desktop, "active_address", _REAL_ACTIVE_ADDRESS)
+    editor = session("vexo-editor")
+    assert desktop.active_address() == editor["address"] and desktop.in_terminal() is False
+    terminal = session("foot")
+    assert desktop.active_address() == terminal["address"] and desktop.in_terminal() is True
+
+
+def test_a_real_screenshot_comes_back_as_a_jpeg(session, monkeypatch, tmp_path):
+    session("vexo-one")
+    run = next(tmp_path.glob("run"))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(run))
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
+    picture = desktop.screenshot()
+    assert picture[:2] == b"\xff\xd8" and len(picture) > 1000
