@@ -52,16 +52,18 @@ flowchart TD
     wake -- "no" --> ignored(["ignored"])
     wake -- "yes" --> brain["Daemon<br><i>wake · sleep · ask · stop · steer</i>"]
     brain --> fast["⚡ Fast commands<br><i>about 0.2 s, no AI</i>"]
+    brain --> routine["🧩 Saved routine<br><i>replayed locally, no AI</i>"]
     brain --> ai["🧠 AI model<br><i>Claude or OpenAI-compatible</i>"]
     ai --> tools["Tools<br><i>screenshot · click · type · keys · windows</i>"]
     fast --> desk(["🖥️ Your Hyprland desktop"])
     tools --> desk
+    routine --> desk
     brain -.-> v(["the V overlay shows the state"])
 
     classDef local fill:#12131f,stroke:#35e0d0,color:#eceefa
     classDef model fill:#12131f,stroke:#8a6bff,color:#eceefa
     classDef out fill:#12131f,stroke:#ff6f91,color:#eceefa
-    class mic,stt,wake,brain,fast,ignored local
+    class mic,stt,wake,brain,fast,routine,ignored local
     class ai,tools model
     class desk,v out
 ```
