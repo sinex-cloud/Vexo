@@ -7,6 +7,7 @@ from vexo.apps import App
 @pytest.fixture
 def calls(monkeypatch):
     log = []
+    monkeypatch.setattr(desktop, "_syntax", "lua")
     monkeypatch.setattr(desktop, "_run", lambda argv, **kw: log.append(argv) or "ok")
     return log
 

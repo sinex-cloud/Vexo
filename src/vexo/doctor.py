@@ -120,6 +120,15 @@ def _system() -> list[Check]:
     return checks
 
 
+def _overlay() -> list[Check]:
+    from vexo import status
+
+    if status.overlay_installed():
+        return [Check("overlay", OK, "the V overlay plugin is installed")]
+    return [Check("overlay", WARN, "not installed: replies show as desktop popups instead",
+                  "Omarchy only: omarchy plugin add <the vexo-overlay folder>  (optional)")]
+
+
 def _config() -> list[Check]:
     if not config.problems:
         return [Check("config", OK, "no problems" if config.CONFIG_FILE.exists() else "using the defaults")]
@@ -132,7 +141,7 @@ def check_all() -> list[Check]:
     checks += [_tool("grim", "screenshots"), _tool("wtype", "typing text"),
                _tool("pw-record", "the microphone"), _tool("wpctl", "volume"),
                _tool("notify-send", "desktop popups", required=False)]
-    checks += _input() + _hyprland() + _models() + _system() + _config()
+    checks += _input() + _hyprland() + _models() + _overlay() + _system() + _config()
     return checks
 
 

@@ -15,12 +15,13 @@ from vexo.log import log
 ICON = Path(__file__).parent / "assets" / "vexo.svg"
 _BUTTONS = {"left": "0xC0", "right": "0xC1", "middle": "0xC2"}
 _MODIFIERS = {"ctrl": "ctrl", "shift": "shift", "alt": "alt", "super": "logo", "logo": "logo"}
-# Which command names the default app for each spoken kind.
+# Commands that name the default app for each spoken kind; the first one that answers wins.
 _DEFAULT_APPS = {
-    "browser": ["omarchy-cmd-default-browser"],
-    "terminal": ["xdg-terminal-exec", "--print-id"],
-    "files": ["xdg-mime", "query", "default", "inode/directory"],
+    "browser": [["omarchy-cmd-default-browser"], ["xdg-settings", "get", "default-web-browser"]],
+    "terminal": [["xdg-terminal-exec", "--print-id"]],
+    "files": [["xdg-mime", "query", "default", "inode/directory"]],
 }
+_syntax: str | None = None  # how this Hyprland takes dispatch commands: "lua" or "legacy"; found on first use
 
 
 def _run(argv: list[str], binary: bool = False):
@@ -30,8 +31,26 @@ def _run(argv: list[str], binary: bool = False):
         raise ToolMissing(argv[0]) from None
 
 
-def dispatch(lua: str) -> None:
-    out = _run(["hyprctl", "dispatch", lua]).strip()
+def _dispatch(*args: str) -> str:
+    return _run(["hyprctl", "dispatch", *args]).strip()
+
+
+def syntax() -> str:
+    """"lua" for a Hyprland with the Lua config (0.55 and later), "legacy" for the classic dispatchers.
+
+    Found once by sending the cursor to where it already is, which changes nothing either way."""
+    global _syntax
+    if _syntax is None:
+        pos = json.loads(_run(["hyprctl", "cursorpos", "-j"]))
+        probe = f"hl.dsp.cursor.move({{ x = {int(pos['x'])}, y = {int(pos['y'])} }})"
+        _syntax = "lua" if _dispatch(probe) == "ok" else "legacy"
+        log.info(f"Hyprland takes {_syntax} dispatch commands")
+    return _syntax
+
+
+def dispatch(lua: str, legacy: str) -> None:
+    """Run one Hyprland dispatcher, written in both syntaxes; the one this Hyprland understands is sent."""
+    out = _dispatch(lua) if syntax() == "lua" else _dispatch(*legacy.split())
     if out != "ok":
         raise RuntimeError(f"hyprctl: {out}")
 
@@ -42,25 +61,25 @@ def _monitor() -> dict:
 
 
 def focus_workspace(n: int) -> None:
-    dispatch(f'hl.dsp.focus({{ workspace = "{int(n)}" }})')
+    dispatch(f'hl.dsp.focus({{ workspace = "{int(n)}" }})', f"workspace {int(n)}")
 
 
 def move_to_workspace(n: int) -> None:
-    dispatch(f'hl.dsp.window.move({{ workspace = "{int(n)}" }})')
+    dispatch(f'hl.dsp.window.move({{ workspace = "{int(n)}" }})', f"movetoworkspace {int(n)}")
 
 
 def close_window() -> None:
-    dispatch("hl.dsp.window.close()")
+    dispatch("hl.dsp.window.close()", "killactive")
 
 
 def fullscreen() -> None:
-    dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen" })')
+    dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen" })', "fullscreen 0")
 
 
 def focus_direction(d: str) -> None:
     if d not in ("l", "r", "u", "d"):
         raise ValueError(f"bad direction: {d}")
-    dispatch(f'hl.dsp.focus({{ direction = "{d}" }})')
+    dispatch(f'hl.dsp.focus({{ direction = "{d}" }})', f"movefocus {d}")
 
 
 def windows() -> list[dict]:
@@ -75,13 +94,17 @@ def active_class() -> str:
 def focus_window(address: str) -> None:
     if not re.fullmatch(r"0x[0-9a-fA-F]+", address):  # it ends up inside Lua code
         raise ValueError(f"bad window address: {address}")
-    dispatch(f'hl.dsp.focus({{ window = "address:{address}" }})')
+    dispatch(f'hl.dsp.focus({{ window = "address:{address}" }})', f"focuswindow address:{address}")
 
 
 def move_cursor(x: int, y: int) -> None:
     """x, y are screenshot coordinates on the focused monitor."""
     m = _monitor()
-    dispatch(f"hl.dsp.cursor.move({{ x = {int(x) + m['x']}, y = {int(y) + m['y']} }})")
+    _cursor(int(x) + m["x"], int(y) + m["y"])
+
+
+def _cursor(x: int, y: int) -> None:
+    dispatch(f"hl.dsp.cursor.move({{ x = {x}, y = {y} }})", f"movecursor {x} {y}")
 
 
 def click(x: int, y: int, button: str = "left", count: int = 1) -> None:
@@ -101,7 +124,7 @@ def scroll_window(direction: str, amount: int = 5) -> None:
     w = json.loads(_run(["hyprctl", "activewindow", "-j"]))
     if w.get("at"):
         cx, cy = (p + s // 2 for p, s in zip(w["at"], w["size"], strict=True))
-        dispatch(f"hl.dsp.cursor.move({{ x = {cx}, y = {cy} }})")
+        _cursor(cx, cy)
     scroll(direction, amount)
 
 
@@ -158,10 +181,14 @@ def screenshot() -> bytes:
 
 
 def _default_app(kind: str, apps: list[App]) -> App | None:
-    try:
-        desktop_id = _run(_DEFAULT_APPS[kind]).strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
+    desktop_id = ""
+    for command in _DEFAULT_APPS[kind]:
+        try:
+            desktop_id = _run(command).strip()
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if desktop_id:
+            break
     desktop_id = desktop_id.split(":")[0]  # xdg-terminal-exec may add an action
     return next((a for a in apps if a.desktop_id == desktop_id),
                 App(kind, desktop_id) if desktop_id else None)

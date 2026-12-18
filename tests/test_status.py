@@ -129,6 +129,7 @@ def test_replies_show_on_the_overlay_not_as_a_popup(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     popups = []
     monkeypatch.setattr(app.desktop, "notify", popups.append)
+    monkeypatch.setattr(status, "overlay_installed", lambda: True)
     monkeypatch.setitem(settings, "popups", False)
     app.announce("Send it?")
     assert popups == [] and _read(tmp_path)["text"] == "Send it?"

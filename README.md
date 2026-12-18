@@ -24,11 +24,24 @@ must be in that group.
     uv run vexo enroll      # record your voice (run again if it ignores you)
     uv run vexo run         # try it in a terminal, Ctrl+C to quit
 
-To start it at login:
+To start it at login (works from any folder; it points at the Python that runs the command):
 
-    systemctl --user enable --now "$PWD/vexo.service"
+    uv run vexo install-service --now
+    uv run vexo uninstall-service    # to remove it
 
-The service expects this folder at `~/Projects/vexo-assistant`.
+It never replaces a service file it did not write, unless you pass `--force`.
+
+## What it runs on
+
+- **Hyprland on Wayland with PipeWire.** Tested on Hyprland 0.57 with the Lua config
+  (Omarchy 4.6). Older Hyprland with the classic config is supported through a second
+  command syntax that is chosen automatically, but only tested against a stand-in
+  `hyprctl`, not a real older install. Sway, GNOME and KDE are not supported.
+- **Speech on the CPU or an NVIDIA GPU.** On a CPU-only machine it uses `base.en`.
+  Measured on a 20-core laptop: `base.en` about 0.3 s a sentence, `small.en` about 0.9 s
+  (median, on CPU). Slower CPUs will be slower; not measured. AMD and Intel GPUs are not
+  used: they run in CPU mode.
+- The V overlay needs Omarchy. Without it, replies show as desktop popups.
 
 ## The V on your screen
 
@@ -45,8 +58,9 @@ no popups on the right. It hides itself when Vexo is not running and ignores cli
     omarchy plugin enable sinex-cloud.vexo-overlay
     omarchy-restart-shell
 
-Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. Without the overlay,
-set `popups = true` to get replies as desktop popups again.
+Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. Without the overlay
+installed, replies show as desktop popups automatically; with it, set `popups = true`
+to get popups as well.
 
 ## Stop shortcut and your own rules
 

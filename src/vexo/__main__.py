@@ -1,5 +1,6 @@
 import argparse
 import os
+import subprocess
 import sys
 import time
 from typing import NamedTuple
@@ -124,7 +125,7 @@ def announce(text: str) -> None:
     from vexo import status
 
     status._safely(status.say, text, reading_time(text))
-    if settings["popups"]:
+    if settings["popups"] or not status.overlay_installed():  # no overlay: a popup is the only way to be seen
         desktop.notify(text)
     else:
         desktop.note(text)
@@ -261,6 +262,10 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("mic", help="check the microphone level for 5 seconds")
     doc = sub.add_parser("doctor", help="check that everything Vexo needs is installed and working")
     doc.add_argument("--json", action="store_true", help="print the results as JSON")
+    install = sub.add_parser("install-service", help="start Vexo at every login (a systemd user service)")
+    install.add_argument("--now", action="store_true", help="also enable and start it right away")
+    install.add_argument("--force", action="store_true", help="replace a service file Vexo did not write")
+    sub.add_parser("uninstall-service", help="stop Vexo and remove the login service")
     sub.add_parser("config", help="show the settings in use and any mistakes in your config file")
     runner = sub.add_parser("run", help="listen all the time (what the service runs)")
     runner.add_argument("--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
@@ -272,6 +277,13 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(doctor.report(doctor.check_all(), args.json))
     elif args.cmd == "config":
         show_config()
+    elif args.cmd in ("install-service", "uninstall-service"):
+        from vexo import service
+
+        try:
+            print(service.install(args.now, args.force) if args.cmd == "install-service" else service.uninstall())
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            sys.exit(f"vexo: {e}")
     elif args.cmd == "say":
         say(" ".join(args.text))
     elif args.cmd == "once":

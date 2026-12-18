@@ -14,6 +14,12 @@ _state = {"mode": "off", "until": 0.0, "span": 0.0, "level": 0.0, "text": "", "t
 _AWAKE = ("listening", "asking")
 
 
+def overlay_installed() -> bool:
+    """Is the V overlay plugin set up? Without it, replies are shown as desktop popups instead."""
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return any((config / "omarchy" / "plugins").glob("*vexo*"))
+
+
 def state_file() -> Path:
     runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
     return Path(runtime) / "vexo" / "state.json"
