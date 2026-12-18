@@ -248,11 +248,14 @@ so keep it away from anything you would not let a stranger type.
 - [x] The V overlay, steering a running task, your own rules in `~/.config/vexo/instructions.txt`
 - [x] Claude and OpenAI-compatible AIs, `vexo doctor`, validated settings
 - [x] **Vexo learns**: save a task you did once, then replay it locally with no AI and no cost (new, needs real-world testing)
-- [ ] `vexo setup` wizard, install script, AUR package
-- [x] A lock in code on closing windows and on close and delete shortcuts
+- [x] `vexo setup` wizard and install script
+- [x] A lock in code on closing windows, on the close and delete shortcuts, and on running a command in a terminal
+- [x] Your own voice commands (`commands.toml`)
+- [x] Sway support (built and tested on a headless Sway, not yet on a real session)
+- [ ] AUR package
 - [ ] More locks (sending, paying), a dry-run mode that only says what it would do
 - [ ] Codex, Copilot and Gemini adapters
-- [ ] Sway and X11, then GNOME and KDE
+- [ ] X11, niri, then GNOME and KDE (see [adding a compositor](docs/adding-a-compositor.md))
 - [ ] A real demo video
 
 ## FAQ
