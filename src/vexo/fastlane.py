@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
-from vexo import desktop
+from vexo import commands, config, desktop, process
 
 
 @dataclass(frozen=True)
@@ -73,6 +73,15 @@ _PATTERNS = [
 ]
 
 
+def reserved(said: str) -> bool:
+    """Phrases that mean stop, sleep or listen: your own commands cannot take these over."""
+    return any(re.fullmatch(pattern, said) for pattern, name in _PATTERNS if name in ("stop", "mute", "unmute"))
+
+
+_CUSTOM, _custom_problems = commands.load(reserved=reserved)  # your own commands, see commands.py
+config.problems.extend(_custom_problems)
+
+
 def _keys(spoken: str) -> str | None:
     words = spoken.split()
     mods = []
@@ -86,14 +95,16 @@ def _keys(spoken: str) -> str | None:
 def match(text: str) -> Action | None:
     """The whole sentence must be a known command; otherwise None."""
     text = re.sub(_FILLERS, "", text.strip(), flags=re.IGNORECASE)
+    said = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+    said = re.sub(r"(?: (?:please|as well|too|also|again|vexo))+$", "", said)
+    if said in _CUSTOM:
+        return Action("custom", said)
     searched = _SEARCH.fullmatch(text)
     if searched and (searched["tab"] or searched["google"]):  # plain "search for" may mean this site
         return Action("search_tab" if searched["tab"] else "search", searched["query"])
     typed = re.match(r"\W*type[\s,:]+(.+)", text, re.IGNORECASE | re.DOTALL)
     if typed:  # keep the dictated text exactly as heard
         return Action("type", typed[1].strip())
-    said = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
-    said = re.sub(r"(?: (?:please|as well|too|also|again|vexo))+$", "", said)
     for pattern, name in _PATTERNS:
         m = re.fullmatch(pattern, said)
         if not m:
@@ -159,6 +170,12 @@ def execute(action: Action) -> bool:
         return desktop.open_app(action.arg)
     if action.name == "close_app":
         return desktop.close_app(action.arg)
+    if action.name == "custom":
+        argv = _CUSTOM.get(action.arg)
+        if argv is None:
+            return False
+        process.start(argv)
+        return True
     if action.name == "clip":
         return desktop.clipboard(action.arg)
     if action.name in ("browser", "search", "search_tab"):  # in a terminal or editor the keys do something else

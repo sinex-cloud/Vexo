@@ -33,6 +33,7 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `tools.py` | The MCP tools the model may call: screenshot, click, type, keys, windows, open app. |
 | `desktop.py` | Every call that looks at or controls the desktop (`ydotool`, `wtype`, `grim`, `wpctl`). Window and workspace calls go to the compositor backend. |
 | `compositor/` | One module per compositor (`hyprland.py`, `sway.py`) with the same functions: windows, focus, workspaces, close, fullscreen, cursor. `current()` picks one. |
+| `commands.py` | Your own voice commands from `commands.toml`: loading and checking. The fast lane matches and runs them. |
 | `process.py` | The one place that runs outside programs, so tests can replace it. |
 | `apps.py` | Finds apps by name from desktop entries. |
 | `status.py` | Writes `$XDG_RUNTIME_DIR/vexo/state.json` for the overlay; detects whether the overlay is installed. |

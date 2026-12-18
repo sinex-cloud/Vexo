@@ -23,3 +23,11 @@ def hyprland_session(monkeypatch):
     from vexo.compositor import hyprland
 
     monkeypatch.setattr(compositor, "_chosen", hyprland)
+
+
+@pytest.fixture(autouse=True)
+def no_custom_commands(monkeypatch):
+    """Whatever is in the developer's own commands.toml, tests start with none."""
+    from vexo import fastlane
+
+    monkeypatch.setattr(fastlane, "_CUSTOM", {})

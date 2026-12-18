@@ -220,3 +220,39 @@ def test_brightness_never_goes_to_black(monkeypatch):
     monkeypatch.setattr(desktop, "_run", ran.append)
     fastlane.execute(Action("brightness", "10%-"))
     assert ran == [["brightnessctl", "--min-value=1", "set", "10%-"]]
+
+
+@pytest.fixture
+def my_commands(monkeypatch):
+    mine = {"lock the screen": ["loginctl", "lock-session"], "open the browser": ["my-browser"]}
+    monkeypatch.setattr(fastlane, "_CUSTOM", mine)
+    return mine
+
+
+@pytest.mark.parametrize("said", ["lock the screen", "Hey Vexo, please lock the screen.", "Lock the screen!"])
+def test_your_own_command_is_matched_like_any_other(my_commands, said):
+    assert fastlane.match(said) == Action("custom", "lock the screen")
+
+
+def test_your_command_wins_over_a_built_in_with_the_same_words(my_commands):
+    assert fastlane.match("open the browser") == Action("custom", "open the browser")
+
+
+def test_a_longer_sentence_is_not_your_command(my_commands):
+    assert fastlane.match("lock the screen and then open the browser") is None
+
+
+def test_running_your_command_starts_the_program_without_a_shell(my_commands, monkeypatch):
+    started = []
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    assert fastlane.execute(Action("custom", "lock the screen")) is True
+    assert started == [["loginctl", "lock-session"]]
+
+
+@pytest.mark.parametrize("phrase", ["stop", "sleep", "go to sleep", "stop listening", "start listening", "thank you"])
+def test_phrases_that_mean_stop_are_reserved(phrase):
+    assert fastlane.reserved(phrase) is True
+
+
+def test_ordinary_phrases_are_not_reserved():
+    assert fastlane.reserved("lock the screen") is False
