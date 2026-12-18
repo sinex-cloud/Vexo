@@ -50,3 +50,11 @@ def test_a_failing_step_raises(monkeypatch):
     monkeypatch.setattr(desktop, "press", broken)
     with pytest.raises(OSError):
         replay.run([step("press_keys", keys="a")], sleep=lambda s: None)
+
+
+def test_a_saved_step_with_a_workspace_that_does_not_exist_fails_so_the_ai_takes_over(monkeypatch):
+    moved = []
+    monkeypatch.setattr(desktop, "focus_workspace", moved.append)
+    with pytest.raises(RuntimeError, match="workspace 99999 does not exist"):
+        replay.run([{"tool": "focus_workspace", "args": {"number": 99999}}], sleep=lambda s: None)
+    assert moved == []

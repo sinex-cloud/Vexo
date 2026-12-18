@@ -9,11 +9,18 @@ SETTLE = 0.4  # seconds between steps, for the screen to react
 APP_START = 1.2  # an app needs longer before the next step reaches it
 
 
+def _workspace(a: dict) -> int:
+    number = int(a["number"])
+    if not 1 <= number <= desktop.WORKSPACES:
+        raise RuntimeError(f"workspace {number} does not exist")
+    return number
+
+
 def _steps() -> dict[str, Callable]:
     return {
         "open_app": lambda a: desktop.open_app(a["name"]),
-        "focus_workspace": lambda a: desktop.focus_workspace(int(a["number"])),
-        "move_window_to_workspace": lambda a: desktop.move_to_workspace(int(a["number"])),
+        "focus_workspace": lambda a: desktop.focus_workspace(_workspace(a)),
+        "move_window_to_workspace": lambda a: desktop.move_to_workspace(_workspace(a)),
         "fullscreen": lambda a: desktop.fullscreen(),
         "press_keys": lambda a: desktop.press(a["keys"]),
         "type_text": lambda a: desktop.type_text(a["text"]),

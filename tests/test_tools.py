@@ -38,3 +38,13 @@ def test_claude_has_window_tools_because_super_shortcuts_fail(monkeypatch):
     tools.close_window()
     tools.fullscreen()
     assert done == [("go", 1), ("move", 2), "close", "full"]
+
+
+@pytest.mark.parametrize("number", [0, -1, 11, 99999])
+def test_a_workspace_outside_1_to_10_is_refused_and_nothing_moves(number, monkeypatch):
+    done = []
+    monkeypatch.setattr(desktop, "focus_workspace", lambda n: done.append(n))
+    monkeypatch.setattr(desktop, "move_to_workspace", lambda n: done.append(n))
+    assert "1 to 10" in tools.focus_workspace(number)
+    assert "1 to 10" in tools.move_window_to_workspace(number)
+    assert done == []

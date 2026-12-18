@@ -60,6 +60,9 @@ def _monitor() -> dict:
     return next((m for m in monitors if m.get("focused")), monitors[0])
 
 
+WORKSPACES = 10  # Omarchy binds 1 to 10; a typo must not create workspace 99999
+
+
 def focus_workspace(n: int) -> None:
     dispatch(f'hl.dsp.focus({{ workspace = "{int(n)}" }})', f"workspace {int(n)}")
 

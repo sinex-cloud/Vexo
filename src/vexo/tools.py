@@ -71,14 +71,18 @@ def focus_window(address: str) -> str:
 
 @server.tool()
 def focus_workspace(number: int) -> str:
-    """Switch to a workspace."""
+    """Switch to a workspace (1 to 10)."""
+    if not 1 <= number <= desktop.WORKSPACES:
+        return f"Workspaces are 1 to {desktop.WORKSPACES}."
     desktop.focus_workspace(number)
     return "switched"
 
 
 @server.tool()
 def move_window_to_workspace(number: int) -> str:
-    """Move the focused window to a workspace."""
+    """Move the focused window to a workspace (1 to 10)."""
+    if not 1 <= number <= desktop.WORKSPACES:
+        return f"Workspaces are 1 to {desktop.WORKSPACES}."
     desktop.move_to_workspace(number)
     return "moved"
 
