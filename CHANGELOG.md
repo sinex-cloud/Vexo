@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Faster: "open YouTube", "open GitHub", "open Gmail" and a few other well-known sites open in your default browser locally in about 0.1 s, with no AI. An app with the same name still wins. Only a fixed list of sites is known; anything else goes to the AI as before.
 - Faster: a sentence of two to four fast commands, such as "open the terminal and go to workspace 3", now runs step by step on your laptop in about 0.4 s. It used to go to the AI, about 5 s. If a step fails, the AI takes over from that step. Chains never include stop, closing, or a command that acts on a window you just opened.
 - Faster: "open the file manager" (also "file explorer", "web browser", "command line") now opens the default app locally in about 0.1 s. It used to go to the AI, about 4 s.
 - `vexo doctor` is coloured on a terminal (green ok, yellow warn, red FAIL) and plain in a pipe or when `NO_COLOR` is set.

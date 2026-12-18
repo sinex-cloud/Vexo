@@ -159,6 +159,7 @@ Start with "Hey Vexo" or just "Vexo". For 20 seconds after a command or an answe
 | "switch to Firefox", "go to the file manager" | focus an app that is already open (never launches one) |
 | "take a screenshot" | saves a PNG in `~/Pictures` and tells you where |
 | "what time is it", "what's the date", "battery level" | answered on the spot, no AI |
+| "open YouTube", "open GitHub", "open Gmail" (16 well-known sites) | opens the site in your default browser, unless an app has that name |
 | "open the terminal and go to workspace 3", "workspace 2, then fullscreen" | two to four of the commands above in one sentence, run in order with no AI. If a step fails, the AI takes over from there |
 | "stop", "thank you", "that's all" | stops the AI and puts Vexo to sleep (no wake phrase needed) |
 | "stop listening" / "start listening" | ignores commands / listens again |

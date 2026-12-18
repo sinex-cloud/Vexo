@@ -241,6 +241,25 @@ def _info(what: str) -> str:
     return _battery()
 
 
+_SITES = {  # spoken name -> address; only these, so "open" never guesses a URL
+    "youtube": "https://www.youtube.com", "you tube": "https://www.youtube.com", "github": "https://github.com",
+    "gmail": "https://mail.google.com", "google": "https://www.google.com", "google maps": "https://maps.google.com",
+    "google drive": "https://drive.google.com", "google calendar": "https://calendar.google.com",
+    "wikipedia": "https://wikipedia.org", "reddit": "https://www.reddit.com", "hacker news": "https://news.ycombinator.com",
+    "stack overflow": "https://stackoverflow.com", "linkedin": "https://www.linkedin.com", "netflix": "https://www.netflix.com",
+    "spotify": "https://open.spotify.com", "twitter": "https://x.com", "chatgpt": "https://chatgpt.com",
+}
+
+
+def _open_site(name: str) -> bool:
+    """Opens a well-known website in the default browser, when no app has that name."""
+    url = _SITES.get(name.strip().lower())
+    if url is None:
+        return False
+    process.start(["xdg-open", url])
+    return True
+
+
 def _screenshot() -> str:
     PICTURES.mkdir(parents=True, exist_ok=True)
     path = PICTURES / time.strftime("vexo-%Y%m%d-%H%M%S.png")
@@ -255,7 +274,7 @@ def execute(action: Action) -> bool | str:
     if action.name == "screenshot":
         return _screenshot()
     if action.name == "open":
-        return desktop.open_app(action.arg)
+        return desktop.open_app(action.arg) or _open_site(action.arg)
     if action.name == "switch":
         return desktop.switch_to_app(action.arg)
     if action.name == "close_app":

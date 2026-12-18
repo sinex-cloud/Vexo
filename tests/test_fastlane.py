@@ -346,3 +346,33 @@ def test_anything_else_is_not_a_compound(text):
 
 def test_open_x_and_y_stays_one_open_command():
     assert fastlane.match_all("open terminal and files") is None  # match() owns this one
+
+
+@pytest.mark.parametrize("said,url", [
+    ("youtube", "https://www.youtube.com"),
+    ("you tube", "https://www.youtube.com"),
+    ("github", "https://github.com"),
+    ("gmail", "https://mail.google.com"),
+    ("google maps", "https://maps.google.com"),
+    ("wikipedia", "https://wikipedia.org"),
+])
+def test_open_a_well_known_website_when_no_app_has_that_name(monkeypatch, said, url):
+    started = []
+    monkeypatch.setattr(fastlane.desktop, "open_app", lambda name: False)
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    assert fastlane.execute(Action("open", said)) is True
+    assert started == [["xdg-open", url]]
+
+
+def test_an_app_wins_over_a_website_of_the_same_name(monkeypatch):
+    started = []
+    monkeypatch.setattr(fastlane.desktop, "open_app", lambda name: True)
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    assert fastlane.execute(Action("open", "github")) is True and started == []
+
+
+def test_open_something_unknown_is_still_left_to_the_ai(monkeypatch):
+    started = []
+    monkeypatch.setattr(fastlane.desktop, "open_app", lambda name: False)
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    assert fastlane.execute(Action("open", "my secret project")) is False and started == []
