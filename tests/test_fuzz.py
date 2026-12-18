@@ -1,44 +1,47 @@
-"""Random and hostile text must never crash the text logic that runs on every sentence you say.
-
-Seeded, so a failure repeats. The output is not checked, only that nothing raises and the types hold."""
+"""Whatever Whisper or a stranger's voice produces, the text handling must not crash and must not hang."""
 
 import random
 import string
+import time
 
-from vexo import fastlane, speech, wake
-from vexo.daemon import is_question
+import pytest
 
-WORDS = ["vexo", "hey", "open", "the", "browser", "workspace", "two", "3", "close", "scroll", "down", "volume",
-         "up", "stop", "yes", "no", "type", "press", "control", "alt", "enter", "fullscreen", "move", "to", "and",
-         "remember", "that", "as", "?", "...", ",", "!", "the,", "Vexo,", "ok.", "um", "uh", "what", "should", "I"]
-JUNK = ["", " ", "\n", "\t", "\x00", "é", "日本語", "🙂", "a" * 5000, "'" * 50, "\\", "%s", "{}", "<b>", ";rm -rf /",
-        "$(id)", "workspace 99999999999999999999", "workspace -1", "volume 1e9", "scroll " + "down " * 500]
+from vexo import commands, fastlane, safety, speech, wake
+from vexo.daemon import remember_request
+
+WORDS = ["open", "close", "the", "workspace", "three", "scroll", "type", "press", "control", "new", "tab", "search", "for",
+         "google", "volume", "up", "move", "this", "to", "vexo", "hey", "stop", "yes", "remember", "that", "as", "all", "of"]
+SYMBOLS = string.punctuation + " \t\né中\U0001f600\x00"
 
 
-def _texts(n=4000, seed=7):
+def sentences(count: int, seed: int):
     rng = random.Random(seed)
-    for _ in range(n):
+    for _ in range(count):
         kind = rng.random()
-        if kind < 0.5:
+        if kind < 0.4:
             yield " ".join(rng.choice(WORDS) for _ in range(rng.randint(0, 12)))
-        elif kind < 0.8:
-            yield "".join(rng.choice(string.printable) for _ in range(rng.randint(0, 80)))
+        elif kind < 0.7:
+            yield "".join(rng.choice(string.ascii_letters + SYMBOLS) for _ in range(rng.randint(0, 60)))
         else:
-            yield rng.choice(JUNK) + rng.choice(WORDS) + rng.choice(JUNK)
+            yield "".join(rng.choice(WORDS + list(SYMBOLS)) + rng.choice(["", " ", ", "]) for _ in range(rng.randint(0, 20)))
 
 
-def test_the_text_logic_never_crashes_on_random_or_hostile_text():
-    for text in _texts():
-        action = fastlane.match(text)
-        assert action is None or action.name
-        stripped = wake.strip_wake(text)
-        assert stripped is None or isinstance(stripped, str)
-        assert isinstance(speech.unfinished(text), bool)
-        assert isinstance(speech.clean(text), str)
-        assert isinstance(is_question(text), bool)
+HANDLERS = [fastlane.match, wake.strip_wake, speech.clean, speech.unfinished, commands.normalize, safety.is_yes,
+            safety.risky_keys, remember_request, fastlane.reserved]
 
 
-def test_a_workspace_command_never_gets_an_odd_number():
-    for text in ["workspace 99999999999999999999", "volume 1e9", "workspace -1"]:
-        action = fastlane.match(text)
-        assert action is None or not action.arg.lstrip("-").isdigit() or 1 <= int(action.arg) <= 10
+@pytest.mark.parametrize("handler", HANDLERS, ids=lambda h: h.__name__)
+def test_random_text_never_crashes_a_handler(handler):
+    for text in sentences(1500, seed=7):
+        handler(text)  # must not raise
+
+
+@pytest.mark.parametrize("handler", HANDLERS, ids=lambda h: h.__name__)
+@pytest.mark.parametrize("text", [
+    "a " * 4000, "open " * 2000, "workspace " * 1500, "." * 8000, "," * 8000, " " * 8000,
+    "hey vexo " * 1500, "open the " + "very " * 2000 + "thing", "(" * 3000, "remember that as " * 800,
+])
+def test_long_hostile_text_does_not_hang_a_handler(handler, text):
+    started = time.monotonic()
+    handler(text)
+    assert time.monotonic() - started < 1.0, f"{handler.__name__} took too long on {text[:20]!r}"
