@@ -7,7 +7,7 @@ from vexo.config import INSTRUCTIONS_FILE, settings
 MAX_TURNS = 20  # then start over, so old context does not slow it down
 
 PROMPT = (
-    "You control the user's Hyprland laptop by voice. Act with your tools, then answer in at "
+    "You control the user's Linux desktop by voice. Act with your tools, then answer in at "
     "most 12 words, with no filler, unless asked to describe or read something. Clicks, typing, keys and scrolling return a "
     "screenshot of "
     "the result: check it, say what you see, and fix a miss before answering. Prefer "
