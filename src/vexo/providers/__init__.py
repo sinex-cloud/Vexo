@@ -3,13 +3,31 @@
 from vexo.config import settings
 from vexo.providers.base import Provider
 
+# Ready-made addresses for the OpenAI-compatible adapter: provider name -> (base url, name of the key variable)
+PRESETS = {
+    "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1", "OPENROUTER_API_KEY"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/", "GEMINI_API_KEY"),
+    "ollama": ("http://localhost:11434/v1", "OLLAMA_API_KEY"),
+}
+
+
+def endpoint() -> tuple[str, str]:
+    """(base url, key variable) for the chosen provider. Your own openai_base_url / openai_key_env win over the preset."""
+    url, key = PRESETS[settings["provider"]]
+    if settings["openai_base_url"] != "":
+        url = settings["openai_base_url"]
+    if settings["openai_key_env"] != "":
+        key = settings["openai_key_env"]
+    return url, key
+
 
 def create() -> Provider:
-    if settings["provider"] == "openai":
+    if settings["provider"] in PRESETS:
         from vexo.providers.openai_compat import OpenAICompatible
 
-        return OpenAICompatible(settings["openai_base_url"], settings["openai_model"], settings["openai_key_env"],
-                                settings["openai_vision"])
+        url, key = endpoint()
+        return OpenAICompatible(url, settings["openai_model"], key, settings["openai_vision"])
     from vexo.providers.claude_cli import Claude
 
     return Claude()

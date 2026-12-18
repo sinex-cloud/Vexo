@@ -34,7 +34,7 @@
   <tr>
     <td width="33%" valign="top"><b>⚡ Instant basics</b><br>"Workspace three", "volume up", "new tab", "scroll down" run in about 0.2 s. No AI, no waiting, no cost.</td>
     <td width="33%" valign="top"><b>🔐 Only your voice wakes it</b><br>A voice check (on your laptop) ignores the TV, the call and the person next to you.</td>
-    <td width="33%" valign="top"><b>🧠 Your choice of AI</b><br>Claude through your Claude plan, or any OpenAI-compatible service: OpenAI, OpenRouter, Ollama, LM Studio.</td>
+    <td width="33%" valign="top"><b>🧠 Your choice of AI</b><br>Claude through your Claude plan, or OpenRouter, Gemini, OpenAI, or a local model with Ollama or LM Studio.</td>
   </tr>
   <tr>
     <td width="33%" valign="top"><b>👀 It sees and acts</b><br>For anything else it looks at the screen, then clicks, types and switches windows for you.</td>
@@ -178,24 +178,28 @@ Saved in `~/.local/share/vexo/routines.json`. **New: tested with fakes, not yet 
 
 ## Choose your AI
 
-| AI | How you use it | Status |
-|---|---|---|
-| **Claude** | your Claude plan, through the Claude Code CLI (`provider = "claude"`, the default) | ✅ works, tested on a real desktop |
-| **Any OpenAI-compatible API**: OpenAI, OpenRouter, Gemini's compatible endpoint, Ollama, LM Studio, vLLM | `provider = "openai"` | 🧪 new: tested against a fake server, not yet against a real service |
-| Codex, Copilot, Gemini CLI | their own subscriptions | 🔜 planned |
+| `provider =` | AI | Key variable | Status |
+|---|---|---|---|
+| `"claude"` (default) | Claude through your Claude plan and the Claude Code CLI | none, you sign in with `claude` | ✅ works, tested on a real desktop |
+| `"openrouter"` | hundreds of models, some free | `OPENROUTER_API_KEY` | 🧪 new, tested against a fake server only |
+| `"gemini"` | Google Gemini by API key (its OpenAI-compatible endpoint) | `GEMINI_API_KEY` | 🧪 new, address taken from Google's docs and forum, not tried live |
+| `"ollama"` | a model on your own machine | none | 🧪 new, tested against a fake server only |
+| `"openai"` | OpenAI, or any OpenAI-compatible service (LM Studio, vLLM) with `openai_base_url` | `OPENAI_API_KEY` | 🧪 new, tested against a fake server only |
+| Codex, Copilot | their own subscriptions | | 🔜 planned |
 
 ```toml
 # ~/.config/vexo/config.toml
-provider = "openai"
-openai_base_url = "https://openrouter.ai/api/v1"   # Ollama: http://localhost:11434/v1
-openai_model = "your/model-name"
-openai_key_env = "OPENROUTER_API_KEY"               # the NAME of the variable that holds your key
-openai_vision = true                                 # false for models that cannot read images
+provider = "openrouter"
+openai_model = "your/model-name"    # the model name your service uses
+# openai_base_url = "..."           # only for a service without a preset
+# openai_key_env = "MY_KEY_NAME"    # only to use another variable than the usual one
+# openai_vision = false             # for models that cannot read images
 ```
 
-The key is read from that environment variable; Vexo never writes it to a file. For the service, add it with
-`systemctl --user edit vexo` (`[Service]`, then `Environment=...`). Models that cannot read screenshots, or call tools badly,
-will click less accurately than Claude. Free models allow few requests (OpenRouter: 20 a minute, 50 a day): enough to try Vexo, not to live in it.
+Then `export OPENROUTER_API_KEY=...` (the variable in the table). Vexo reads the key from the environment and never writes it to a file. For
+the always-on service, add it with `systemctl --user edit vexo` (`[Service]`, then `Environment=OPENROUTER_API_KEY=...`).
+`vexo doctor` checks the model and the key. Models that cannot read screenshots, or call tools badly, click less accurately than Claude.
+Free models allow few requests (OpenRouter: 20 a minute, 50 a day): enough to try Vexo, not to live in it.
 
 ## What leaves your laptop
 
@@ -264,7 +268,7 @@ speaker_threshold = 0.4  # voice check to wake it; raise if other voices get thr
 follow_up_threshold = 0.3  # voice check while awake
 popups = false           # also send replies as desktop popups (the V already shows them)
 show_heard = false       # a popup with what it heard after every command
-provider = "claude"      # or "openai", see above
+provider = "claude"      # or openrouter, gemini, ollama, openai: see "Choose your AI"
 claude_model = "sonnet"
 attach_screen = false    # send a screenshot with each request: faster looks, more tokens
 ```

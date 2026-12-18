@@ -137,11 +137,14 @@ def _config() -> list[Check]:
 
 
 def _openai() -> list[Check]:
-    model, env = config.settings["openai_model"], config.settings["openai_key_env"]
+    from vexo.providers import endpoint
+
+    model = config.settings["openai_model"]
+    url, env = endpoint()
     if not model:
         return [Check("ai model", FAIL, "provider is openai but no model is chosen",
                       "set openai_model in ~/.config/vexo/config.toml, for example openai_model = \"gpt-4o-mini\"")]
-    host = urlparse(config.settings["openai_base_url"]).hostname
+    host = urlparse(url).hostname
     if host in {"localhost", "127.0.0.1", "::1"}:
         return [Check("ai model", OK, f"{model} on this machine ({host})")]  # no key needed
     if not os.environ.get(env):
@@ -151,7 +154,7 @@ def _openai() -> list[Check]:
 
 
 def _provider() -> list[Check]:
-    return _openai() if config.settings["provider"] == "openai" else _claude()
+    return _claude() if config.settings["provider"] == "claude" else _openai()
 
 
 def check_all() -> list[Check]:

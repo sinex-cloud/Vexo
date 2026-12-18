@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Provider presets: `provider = "openrouter" | "gemini" | "ollama" | "openai"` with the usual address and key variable.
 - Vexo learns: "remember that as ..." saves what the AI did; saying it again replays it with no AI. `vexo routines`.
 - A lock in code on closing windows and close/delete shortcuts: only a yes to the AI's question unlocks one action.
 - AI model choice: `provider` setting, `providers/` package, OpenAI-compatible adapter (OpenAI, OpenRouter, Ollama, LM Studio, vLLM), `vexo doctor` checks it.

@@ -156,7 +156,8 @@ class OpenAICompatible:
                 message = reply["choices"][0]["message"]
             except (KeyError, IndexError, TypeError) as e:
                 raise AgentError("the service sent an answer in an unknown format") from e
-            messages.append({k: v for k, v in message.items() if v is not None})
+            # some services (Gemini) call the model's role "model"; the next request must say "assistant"
+            messages.append({**{k: v for k, v in message.items() if v is not None}, "role": "assistant"})
             requests = message.get("tool_calls") or []
             if not requests:
                 answer = (message.get("content") or "").strip() or "no answer"

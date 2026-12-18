@@ -204,3 +204,12 @@ def test_a_model_without_vision_gets_no_images(api):
     m.look = lambda: (b"\xff\xd8jpeg", "- firefox")
     m.ask("hi")
     assert a.requests[0]["messages"][1]["content"] == "hi"
+
+
+def test_a_service_that_names_the_role_model_is_sent_back_as_assistant(api):
+    odd = (200, {"choices": [{"message": {"role": "model", "content": "one"}}]})
+    a = api(odd, say("two"))
+    m = model(a)
+    m.ask("first")
+    m.ask("second")
+    assert [x["role"] for x in a.requests[1]["messages"]] == ["system", "user", "assistant", "user"]
