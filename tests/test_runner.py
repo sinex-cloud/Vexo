@@ -182,3 +182,94 @@ def test_reading_time_grows_with_the_text_and_a_question_waits_for_the_answer():
 
     assert runner.reading_time("Done") < runner.reading_time("one two three four five six seven eight nine ten") <= 12
     assert runner.reading_time("Send it?") == settings["ask_window"]
+
+
+class _Stop(Exception):
+    """Ends the endless listening loop in a test."""
+
+
+def _wire(monkeypatch, tmp_path, heard):
+    """Everything `_listen` touches replaced by fakes; `heard` are the sentences the microphone delivers."""
+    from vexo import daemon, providers, wake
+    from vexo.learn import store
+
+    seen = {"heard": [], "ready": [], "agent": None, "stops": 0}
+
+    class FakeAgent:
+        on_step = look = None
+
+        def warm_up(self, notify):
+            seen["warmed"] = True
+
+    class FakeDaemon:
+        def __init__(self, agent, **kwargs):
+            seen["agent"], seen["kwargs"] = agent, kwargs
+
+        def mode(self):
+            return "sleeping"
+
+        def is_open(self):
+            return False
+
+        def hear(self, text, owner, spoken_at, ended_at):
+            seen["heard"].append((text, owner()))
+
+        def stop_now(self):
+            seen["stops"] += 1
+
+        wake_now = stop_now
+
+    pieces = iter(heard)
+
+    def next_sentence(mic, is_speech, wait_for_more=None):
+        try:
+            return next(pieces)
+        except StopIteration:
+            raise _Stop from None
+
+    monkeypatch.setattr(speech, "load", lambda: None)
+    monkeypatch.setattr(audio, "speech_detector", lambda: None)
+    monkeypatch.setattr(audio, "frames", lambda: iter([]))
+    monkeypatch.setattr(providers, "create", lambda: FakeAgent())
+    monkeypatch.setattr(daemon, "Daemon", FakeDaemon)
+    monkeypatch.setattr(store, "ROUTINES_FILE", tmp_path / "routines.json")
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "no-voice")  # nobody enrolled: a warning, no model load
+    monkeypatch.setattr(wake, "is_owner", lambda pcm, follow_up, text: True)
+    monkeypatch.setattr(runner, "announce", seen["ready"].append)
+    monkeypatch.setattr(runner, "sentence", next_sentence)
+    return seen
+
+
+def test_the_loop_says_ready_then_hands_each_sentence_to_the_daemon(monkeypatch, tmp_path):
+    pcm = np.zeros(16000, np.int16)
+    seen = _wire(monkeypatch, tmp_path, [runner.Heard(pcm, "Hey Vexo, open the browser", 0.0, 1.0),
+                                         runner.Heard(pcm, "", 2.0, 3.0)])  # silence: nothing to hand over
+    with pytest.raises(_Stop):
+        runner._listen(record=False)
+    assert seen["warmed"] and seen["ready"] == ["Ready"]
+    assert seen["heard"] == [("Hey Vexo, open the browser", True)]
+    assert callable(seen["kwargs"]["replay"]) and seen["kwargs"]["routines"] is not None
+
+
+def test_a_lost_microphone_is_reopened_and_the_loop_goes_on(monkeypatch, tmp_path):
+    pcm = np.zeros(16000, np.int16)
+    seen = _wire(monkeypatch, tmp_path, [runner.Heard(None, "", 0.0, 0.0), runner.Heard(pcm, "stop", 1.0, 2.0)])
+    monkeypatch.setattr(runner.time, "sleep", lambda s: None)
+    with pytest.raises(_Stop):
+        runner._listen(record=False)
+    assert seen["heard"] == [("stop", True)]
+
+
+def test_the_stop_signal_reaches_the_daemon(monkeypatch, tmp_path):
+    import signal
+
+    seen = _wire(monkeypatch, tmp_path, [])
+    old = signal.getsignal(signal.SIGUSR1), signal.getsignal(signal.SIGUSR2)
+    try:
+        with pytest.raises(_Stop):
+            runner._listen(record=False)
+        signal.raise_signal(signal.SIGUSR1)
+        assert seen["stops"] == 1
+    finally:
+        signal.signal(signal.SIGUSR1, old[0])
+        signal.signal(signal.SIGUSR2, old[1])
