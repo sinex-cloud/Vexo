@@ -7,19 +7,6 @@ import pytest
 
 from vexo import desktop
 
-SHIM = """#!/usr/bin/env python3
-import json, os, sys
-args = sys.argv[1:]
-with open(os.environ["SHIM_LOG"], "a") as f:
-    f.write(json.dumps(args) + "\\n")
-if args[:2] == ["cursorpos", "-j"]:
-    print('{"x": 5, "y": 6}')
-elif args[0] == "dispatch":
-    lua_form = args[1].startswith("hl.")
-    works = lua_form if os.environ["SHIM_MODE"] == "lua" else not lua_form
-    print("ok" if works else "Invalid dispatcher")
-"""
-
 
 @pytest.fixture
 def hyprctl(tmp_path, monkeypatch):
@@ -34,6 +21,20 @@ def hyprctl(tmp_path, monkeypatch):
         monkeypatch.setenv("SHIM_MODE", mode)
         return lambda: [json.loads(line) for line in (tmp_path / "log").read_text().splitlines()]
     return use
+
+
+SHIM = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+with open(os.environ["SHIM_LOG"], "a") as f:
+    f.write(json.dumps(args) + "\\n")
+if args[:2] == ["cursorpos", "-j"]:
+    print('{"x": 5, "y": 6}')
+elif args[0] == "dispatch":
+    lua_form = args[1].startswith("hl.")
+    works = lua_form if os.environ["SHIM_MODE"] == "lua" else not lua_form
+    print("ok" if works else "Invalid dispatcher")
+"""
 
 
 def test_lua_hyprland_gets_lua_commands(hyprctl):
@@ -86,23 +87,3 @@ def test_a_dispatcher_hyprland_refuses_is_an_error(hyprctl):
     desktop.syntax()
     with pytest.raises(RuntimeError, match="hyprctl"):
         desktop.dispatch("not.lua()", "not legacy")
-
-
-def test_default_browser_falls_back_to_xdg_settings(monkeypatch):
-    calls = []
-
-    def run(argv, **kw):
-        calls.append(argv[0])
-        if argv[0] == "omarchy-cmd-default-browser":
-            raise desktop.ToolMissing(argv[0])
-        return "firefox.desktop\n"
-    monkeypatch.setattr(desktop, "_run", run)
-    app = desktop._default_app("browser", [desktop.App("Firefox", "firefox.desktop")])
-    assert app.desktop_id == "firefox.desktop" and calls == ["omarchy-cmd-default-browser", "xdg-settings"]
-
-
-def test_default_browser_unknown_everywhere_is_none(monkeypatch):
-    def run(argv, **kw):
-        raise desktop.ToolMissing(argv[0])
-    monkeypatch.setattr(desktop, "_run", run)
-    assert desktop._default_app("browser", []) is None

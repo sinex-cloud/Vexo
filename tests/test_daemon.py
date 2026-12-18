@@ -1,57 +1,21 @@
-import pytest
+"""The Daemon: waking, sleeping, voice checks, timing logs and what is shown."""
 
+import pytest
+from helpers import DaemonRig, FakeAgent, FakeTimer
+
+from vexo.config import settings
 from vexo.daemon import AgentError, Daemon
 
 
-class Agent:
-    def __init__(self, reply="done"):
-        self.reply, self.log = reply, []
-
-    def ask(self, text):
-        self.log.append(text)
-        if isinstance(self.reply, Exception):
-            raise self.reply
-        return self.reply
-
-    def stop(self):
-        self.log.append("<stop>")
-
-    def reset(self):
-        self.log.append("<reset>")
-
-
-class FakeTimer:
-    def __init__(self, seconds, action):
-        self.seconds, self.action, self.cancelled, self.daemon = seconds, action, False, False
-
-    def start(self):
-        pass
-
-    def cancel(self):
-        self.cancelled = True
-
-
-class Rig:
-    def __init__(self, reply="done", handled=True, submit=lambda f: f()):
-        self.agent, self.notes, self.ran, self.now, self.timers = Agent(reply), [], [], 0.0, []
-        self.log = []  # lines for the terminal, not popups
-        self.daemon = Daemon(self.agent, execute=lambda a: self.ran.append(a.name) or handled,
-                             notify=self.notes.append, note=self.log.append, submit=submit, clock=lambda: self.now,
-                             timer=lambda s, f: self.timers.append(FakeTimer(s, f)) or self.timers[-1])
-
-    def hear(self, text, owner=True):
-        self.daemon.hear(text, lambda follow_up=False: owner)
-
-
 def test_speech_without_the_phrase_is_ignored():
-    r = Rig()
+    r = DaemonRig()
     r.hear("close this")
     r.hear("reply to Sam")
     assert r.ran == [] and r.agent.log == [] and r.notes == []
 
 
 def test_fast_command_skips_claude_and_opens_the_window():
-    r = Rig()
+    r = DaemonRig()
     r.hear("Hey Vexo, close this.")
     r.now = 7
     r.hear("fullscreen")
@@ -61,13 +25,13 @@ def test_fast_command_skips_claude_and_opens_the_window():
 
 
 def test_wrong_voice_is_ignored():
-    r = Rig()
+    r = DaemonRig()
     r.hear("Hey Vexo, close this", owner=False)
     assert r.ran == []
 
 
 def test_other_text_and_unhandled_go_to_claude():
-    r = Rig(handled=False)
+    r = DaemonRig(handled=False)
     r.hear("Hey Vexo, reply to Sam")
     r.hear("open notes for Sam")
     assert r.agent.log == ["reply to Sam", "open notes for Sam"]
@@ -75,7 +39,7 @@ def test_other_text_and_unhandled_go_to_claude():
 
 def test_while_busy_only_stop_works_even_without_the_phrase():
     jobs = []
-    r = Rig(submit=jobs.append)
+    r = DaemonRig(submit=jobs.append)
     r.hear("Hey Vexo, reply to Sam")
     r.hear("close this")
     r.hear("stop")
@@ -83,7 +47,7 @@ def test_while_busy_only_stop_works_even_without_the_phrase():
 
 
 def test_mute_and_unmute():
-    r = Rig()
+    r = DaemonRig()
     r.hear("Hey Vexo, stop listening")
     r.hear("Hey Vexo, close this")
     assert r.ran == [] and r.daemon.muted
@@ -94,7 +58,7 @@ def test_mute_and_unmute():
 
 @pytest.mark.parametrize("delay,answered", [(5, True), (30, False)])
 def test_question_is_cancelled_when_not_answered_in_time(delay, answered):
-    r = Rig("Send this?")
+    r = DaemonRig("Send this?")
     r.hear("Hey Vexo, reply to Sam")
     r.now = delay
     r.hear("yes")
@@ -103,7 +67,7 @@ def test_question_is_cancelled_when_not_answered_in_time(delay, answered):
 
 
 def test_claude_error_shows_popup_and_fast_commands_still_work():
-    r = Rig(AgentError("limit reached"))
+    r = DaemonRig(AgentError("limit reached"))
     r.hear("Hey Vexo, reply to Sam")
     r.hear("close this")
     assert any("unavailable" in n for n in r.notes) and r.ran == ["close"]
@@ -114,6 +78,133 @@ def test_failing_command_shows_popup():
         raise RuntimeError("hyprctl: no")
 
     notes = []
-    d = Daemon(Agent(), execute=boom, notify=notes.append, submit=lambda f: f(), timer=FakeTimer)
+    d = Daemon(FakeAgent(), execute=boom, notify=notes.append, submit=lambda f: f(), timer=FakeTimer)
     d.hear("Hey Vexo, close this", lambda follow_up=False: True)
     assert any("failed" in n for n in notes)
+
+
+def test_daemon_asks_for_the_soft_check_only_inside_the_window():
+    asked = []
+    r = DaemonRig()
+    owner = lambda follow_up=False: asked.append(follow_up) or True
+    r.daemon.hear("Hey Vexo, close this", owner)  # wakes it
+    r.now = 3
+    r.daemon.hear("close this", owner)  # follow-up
+    r.now = 40
+    r.daemon.hear("Hey Vexo, close this", owner)  # window over
+    assert asked == [False, True, False]
+
+
+def test_claude_time_is_logged(capsys):
+    r = DaemonRig(handled=False)
+    r.agent.ask = lambda text: setattr(r, "now", r.now + 3.2) or "done"
+    r.hear("Hey Vexo, reply to Sam")
+    assert "3.2s" in capsys.readouterr().err
+
+
+def test_only_speech_meant_for_vexo_is_joined():
+    r = DaemonRig()
+    assert not r.daemon.is_open()
+    r.hear("Hey Vexo, scroll down")
+    assert r.daemon.is_open()
+    r.now = 30
+    assert not r.daemon.is_open()
+
+
+def test_follow_ups_need_the_owners_voice():
+    r = DaemonRig()
+    r.hear("Hey Vexo, close this")
+    r.hear("close this", owner=False)
+    r.hear("reply to Sam", owner=False)
+    assert r.ran == ["close"] and r.agent.log == []
+
+
+def test_addressed_fast_commands_work_while_claude_is_busy():
+    jobs = []
+    r = DaemonRig(submit=jobs.append)
+    r.hear("Hey Vexo, reply to Sam")
+    r.hear("Hey Vexo, volume down")
+    assert r.ran == ["volume"] and len(jobs) == 1  # a fast command does not cancel Claude
+
+
+def test_saying_just_vexo_wakes_it():
+    r = DaemonRig()
+    r.hear("Vexo.")
+    assert r.daemon.is_open() and r.log == ["Listening"]
+
+
+def test_it_says_when_it_goes_to_sleep():
+    r = DaemonRig()
+    r.hear("Hey Vexo, close this")
+    timer = r.timers[-1]
+    assert timer.seconds == settings["window"] and not any(n.startswith("Sleeping") for n in r.log)
+    r.now = timer.seconds + 1
+    timer.action()
+    assert r.log[-1].startswith("Sleeping")
+
+
+def test_it_does_not_say_sleeping_while_still_awake_or_working():
+    jobs = []
+    r = DaemonRig(submit=jobs.append, handled=False)
+    r.hear("Hey Vexo, reply to Sam")  # Claude is working
+    r.now = 100
+    r.timers[-1].action()
+    assert not any(n.startswith("Sleeping") for n in r.log)
+    jobs.pop()()  # Claude answers: awake again, old timer replaced
+    assert r.timers[-2].cancelled
+    r.now = 105
+    r.timers[-1].action()  # not yet over
+    assert not any(n.startswith("Sleeping") for n in r.log)
+
+
+def test_awake_for_longer_by_default():
+    assert settings["window"] >= 20
+
+
+def test_fast_command_logs_time_since_you_stopped(capsys):
+    r = DaemonRig()
+    r.now = 5.0
+    r.daemon.hear("Hey Vexo, close this", lambda follow_up=False: True, 3.0, ended_at=3.5)
+    assert "1.5s after you stopped" in capsys.readouterr().err
+
+
+def test_claude_reply_logs_time_since_you_stopped(capsys):
+    r = DaemonRig(handled=False)
+    r.agent.ask = lambda text: setattr(r, "now", r.now + 3.2) or "done"
+    r.now = 10.0
+    r.daemon.hear("Hey Vexo, find the video", lambda follow_up=False: True, 8.0, ended_at=8.5)
+    assert "4.7s since you stopped" in capsys.readouterr().err
+
+
+def test_speech_without_the_wake_phrase_is_shown_when_recording(capsys):
+    r = DaemonRig()
+    r.daemon.verbose = True
+    r.hear("hey necks open the browser")
+    assert "not for me: 'hey necks open the browser'" in capsys.readouterr().err
+
+
+def test_it_stays_quiet_otherwise(capsys):
+    r = DaemonRig()
+    r.hear("hey necks open the browser")
+    assert capsys.readouterr().err == ""
+
+
+def test_heard_commands_and_state_changes_are_not_popups():
+    r = DaemonRig()
+    r.hear("Hey Vexo")  # Listening
+    r.hear("close this")
+    r.hear("Hey Vexo, stop listening")
+    assert r.notes == [] and "close this" in r.log and "Not listening" in r.log
+
+
+def test_replies_and_errors_are_popups():
+    r = DaemonRig("Closed the tab.", handled=False)
+    r.hear("Hey Vexo, close that thing")
+    assert r.notes == ["Closed the tab."]
+
+
+def test_heard_text_can_be_a_popup_when_asked_for(monkeypatch):
+    monkeypatch.setitem(settings, "show_heard", True)
+    r = DaemonRig()
+    r.hear("Hey Vexo, close this")
+    assert r.notes == ["close this"]

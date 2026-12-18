@@ -1,7 +1,121 @@
+"""Waking: the wake phrase, the voice check, the speaker model download."""
+
 import numpy as np
 import pytest
 
 from vexo import wake
+from vexo.wake import strip_wake
+
+
+def test_follow_ups_use_the_softer_voice_check(tmp_path, monkeypatch):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setitem(wake.settings, "speaker_threshold", 0.4)
+    monkeypatch.setitem(wake.settings, "follow_up_threshold", 0.3)
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([0.35, np.sqrt(1 - 0.35**2)]))
+    pcm = np.zeros(16000, np.int16)
+    assert not wake.is_owner(pcm) and wake.is_owner(pcm, follow_up=True)
+
+
+def test_ignored_speech_is_shown_so_the_threshold_can_be_judged(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([0.0, 1.0]))
+    from vexo import log as vlog
+
+    vlog.set_debug(True)  # the words you said are only logged in debug mode
+    try:
+        wake.is_owner(np.zeros(16000, np.int16), heard="scroll down")
+    finally:
+        vlog.set_debug(False)
+    err = capsys.readouterr().err
+    assert "(ignored)" in err and "scroll down" in err
+
+
+def test_ignored_speech_text_is_not_logged_at_the_normal_level(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([0.0, 1.0]))
+    wake.is_owner(np.zeros(16000, np.int16), heard="my secret sentence")
+    err = capsys.readouterr().err
+    assert "(ignored)" in err and "secret" not in err
+
+
+def test_download_rejects_a_file_with_the_wrong_checksum(monkeypatch, tmp_path):
+    monkeypatch.setattr(wake, "MODEL_FILE", tmp_path / "speaker.onnx")
+    monkeypatch.setattr(wake, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(wake.urllib.request, "urlretrieve", lambda url, dest: open(dest, "wb").write(b"not the model"))
+    with pytest.raises(RuntimeError, match="checksum"):
+        wake._download_model()
+    assert not wake.MODEL_FILE.exists() and not list(tmp_path.glob("*.part"))
+
+
+def test_download_keeps_a_file_with_the_right_checksum(monkeypatch, tmp_path):
+    monkeypatch.setattr(wake, "MODEL_FILE", tmp_path / "speaker.onnx")
+    monkeypatch.setattr(wake, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(wake, "MODEL_SHA256", wake.hashlib.sha256(b"model").hexdigest())
+    monkeypatch.setattr(wake.urllib.request, "urlretrieve", lambda url, dest: open(dest, "wb").write(b"model"))
+    wake._download_model()
+    assert wake.MODEL_FILE.read_bytes() == b"model"
+
+
+def test_download_network_failure_is_a_clear_error(monkeypatch, tmp_path):
+    monkeypatch.setattr(wake, "MODEL_FILE", tmp_path / "speaker.onnx")
+    monkeypatch.setattr(wake, "DATA_DIR", tmp_path)
+
+    def offline(url, dest):
+        raise OSError("network is unreachable")
+    monkeypatch.setattr(wake.urllib.request, "urlretrieve", offline)
+    with pytest.raises(RuntimeError, match="could not download"):
+        wake._download_model()
+
+
+def test_the_pinned_checksum_matches_the_model_in_use():
+    from pathlib import Path
+    real = Path.home() / ".local/share/vexo/speaker.onnx"
+    if not real.exists():
+        pytest.skip("speaker model not downloaded on this machine")
+    assert wake._sha256(real) == wake.MODEL_SHA256
+
+
+@pytest.mark.parametrize("said", ["A video of that is online.", "A veto would stop it."])
+def test_ordinary_speech_does_not_wake(said):
+    assert strip_wake(said) is None
+
+
+@pytest.mark.parametrize("text,command", [
+    ("Vexo, scroll down", "scroll down"), ("Vexo scroll down", "scroll down"),
+    ("Vex, open browser", "open browser"), ("vexa go back", "go back"),
+    ("Hey Vexo, close this.", "close this."), ("Vexo.", ""),
+])
+def test_vexo_without_hey(text, command):
+    assert wake.strip_wake(text) == command
+
+
+@pytest.mark.parametrize("text", [
+    "A veto would stop it.", "vector graphics", "next tab", "Texas is big", "I like vexo", "vexing problem",
+])
+def test_other_speech_still_does_not_wake(text):
+    assert wake.strip_wake(text) is None
+
+
+def test_level_is_shown_next_to_the_voice_score(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([1.0, 0.0]))
+    wake.is_owner(np.full(16000, 3277, np.int16))  # 10% of full scale = -20 dBFS
+    assert "-20 dB" in capsys.readouterr().err
+
+
+def test_clipping_is_called_out_in_the_log(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([1.0, 0.0]))
+    loud = np.full(16000, 32767, np.int16)  # every sample at full scale
+    wake.is_owner(loud)
+    assert "too loud" in capsys.readouterr().err
+    wake.is_owner(np.full(16000, 3000, np.int16))
+    assert "too loud" not in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("text,command", [

@@ -1,6 +1,10 @@
+"""Desktop calls that do not depend on the compositor."""
+
+import subprocess
+
 import pytest
 
-from vexo import desktop
+from vexo import desktop, errors
 from vexo.apps import App
 
 
@@ -45,3 +49,86 @@ def test_open_app_focuses_when_already_open(monkeypatch):
     monkeypatch.setattr(desktop, "launch_app", launched.append)
     assert desktop.open_app("brave") and focused == ["0xab"] and launched == []
     assert not desktop.open_app("notes for sam")
+
+
+def test_default_browser_falls_back_to_xdg_settings(monkeypatch):
+    calls = []
+
+    def run(argv, **kw):
+        calls.append(argv[0])
+        if argv[0] == "omarchy-cmd-default-browser":
+            raise desktop.ToolMissing(argv[0])
+        return "firefox.desktop\n"
+    monkeypatch.setattr(desktop, "_run", run)
+    app = desktop._default_app("browser", [desktop.App("Firefox", "firefox.desktop")])
+    assert app.desktop_id == "firefox.desktop" and calls == ["omarchy-cmd-default-browser", "xdg-settings"]
+
+
+def test_default_browser_unknown_everywhere_is_none(monkeypatch):
+    def run(argv, **kw):
+        raise desktop.ToolMissing(argv[0])
+    monkeypatch.setattr(desktop, "_run", run)
+    assert desktop._default_app("browser", []) is None
+
+
+def test_desktop_run_turns_a_missing_tool_into_toolmissing(monkeypatch):
+    def boom(*a, **k):
+        raise FileNotFoundError(2, "no such file")
+    monkeypatch.setattr(desktop.subprocess, "run", boom)
+    with pytest.raises(errors.ToolMissing):
+        desktop._run(["grim", "-"])
+
+
+def test_questions_stay_visible_for_the_whole_window(monkeypatch):
+    calls = []
+    monkeypatch.setattr(desktop, "_run", lambda argv, **kw: calls.append(argv))
+    desktop.notify("Send it?")
+    assert calls[0][calls[0].index("-t") + 1] == str(int(desktop.settings["ask_window"] * 1000))
+
+
+def test_notification_failure_is_harmless(monkeypatch):
+    def fail(argv, **kw):
+        raise subprocess.TimeoutExpired(argv, 15)
+
+    monkeypatch.setattr(desktop, "_run", fail)
+    desktop.notify("hi")
+
+
+def test_close_app_closes_the_most_recent_window_of_that_app(monkeypatch):
+    done = []
+    monkeypatch.setattr(desktop, "list_apps", lambda: [App("Chromium", "chromium.desktop")])
+    monkeypatch.setattr(desktop, "windows", lambda: [
+        {"class": "chromium", "address": "0xaa", "focusHistoryID": 3},
+        {"class": "chromium", "address": "0xbb", "focusHistoryID": 1},
+        {"class": "ghostty", "address": "0xcc", "focusHistoryID": 0},
+    ])
+    monkeypatch.setattr(desktop, "focus_window", lambda a: done.append(("focus", a)))
+    monkeypatch.setattr(desktop, "close_window", lambda: done.append("close"))
+    assert desktop.close_app("chromium") is True
+    assert done == [("focus", "0xbb"), "close"]
+
+
+def test_close_app_that_is_not_open_is_not_handled(monkeypatch):
+    monkeypatch.setattr(desktop, "list_apps", lambda: [App("Chromium", "chromium.desktop")])
+    monkeypatch.setattr(desktop, "windows", lambda: [])
+    monkeypatch.setattr(desktop, "close_window", lambda: pytest.fail("closed something"))
+    assert desktop.close_app("chromium") is False
+
+
+def test_search_types_into_the_address_bar(monkeypatch):
+    calls = []
+    monkeypatch.setattr(desktop, "press", lambda k: calls.append(("press", k)))
+    monkeypatch.setattr(desktop, "type_text", lambda t: calls.append(("type", t)))
+    monkeypatch.setattr(desktop.time, "sleep", lambda s: None)
+    desktop.search("child mode", new_tab=True)
+    desktop.search("cats")
+    assert calls == [("press", "ctrl+t"), ("type", "child mode"), ("press", "Return"),
+                     ("press", "ctrl+l"), ("type", "cats"), ("press", "Return")]
+
+
+def test_popups_carry_the_logo(monkeypatch):
+    calls = []
+    monkeypatch.setattr(desktop, "_run", lambda argv, **kw: calls.append(argv))
+    desktop.notify("hi")
+    icon = calls[0][calls[0].index("-i") + 1]
+    assert icon.endswith("vexo.svg") and desktop.ICON.exists()

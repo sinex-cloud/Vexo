@@ -1,9 +1,10 @@
-"""What Vexo shows on the bar."""
+"""What Vexo shows: the state file and the overlay."""
 
 import json
 import time
 
-from test_daemon import Agent, FakeTimer
+import numpy as np
+from helpers import FakeAgent, FakeTimer
 
 from vexo import status
 from vexo.daemon import Daemon
@@ -15,7 +16,7 @@ class Watched:
     def __init__(self, reply="done", handled=True, submit=lambda f: f()):
         self.shown, self.now, self.timers = [], 0.0, []
         self.daemon = Daemon(
-            Agent(reply), execute=lambda a: handled, notify=lambda t: None, submit=submit,
+            FakeAgent(reply), execute=lambda a: handled, notify=lambda t: None, submit=submit,
             clock=lambda: self.now, timer=lambda s, f: self.timers.append(FakeTimer(s, f)) or self.timers[-1],
             publish=lambda mode, left: self.shown.append((mode, round(left))))
 
@@ -25,6 +26,30 @@ class Watched:
     @property
     def modes(self):
         return [m for m, _ in self.shown]
+
+
+def _read(tmp_path):
+    return json.loads((tmp_path / "vexo" / "state.json").read_text())
+
+
+def test_overlay_is_found_by_its_plugin_folder(tmp_path, monkeypatch):
+    from vexo import status
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    assert not status.overlay_installed()
+    (tmp_path / "omarchy" / "plugins" / "someone.vexo-overlay").mkdir(parents=True)
+    assert status.overlay_installed()
+
+
+def test_the_step_shows_only_while_working(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    status.clear()
+    status.write("working")
+    status.step("Clicking")
+    assert json.loads((tmp_path / "vexo" / "state.json").read_text())["step"] == "Clicking"
+    status.write("listening", 20)
+    assert json.loads((tmp_path / "vexo" / "state.json").read_text())["step"] == ""
+    status.clear()
 
 
 def test_waking_shows_listening_with_the_time_left():
@@ -71,7 +96,7 @@ def test_mute_stop_and_sleep():
 
 
 def test_it_shows_nothing_without_a_publisher():
-    d = Daemon(Agent(), execute=lambda a: True, notify=lambda t: None, submit=lambda f: f(), timer=FakeTimer)
+    d = Daemon(FakeAgent(), execute=lambda a: True, notify=lambda t: None, submit=lambda f: f(), timer=FakeTimer)
     d.hear("Hey Vexo, close this", lambda follow_up=False: True)  # must not touch the real runtime directory
 
 
@@ -94,10 +119,6 @@ def test_a_broken_runtime_directory_does_not_stop_vexo(tmp_path, monkeypatch):
     status.clear()
 
 
-def _read(tmp_path):
-    return json.loads((tmp_path / "vexo" / "state.json").read_text())
-
-
 def test_the_overlay_gets_level_and_reply_text(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     status.clear()
@@ -114,34 +135,8 @@ def test_the_overlay_gets_level_and_reply_text(tmp_path, monkeypatch):
 
 
 def test_loudness_maps_to_zero_to_one():
-    import numpy as np
 
     assert status.loudness(np.zeros(1280, np.int16)) == 0
     assert status.loudness(np.full(1280, 3000, np.int16)) == 1  # about -21 dB: normal speech
     quiet = status.loudness(np.full(1280, 300, np.int16))
     assert 0 < quiet < 1
-
-
-def test_replies_show_on_the_overlay_not_as_a_popup(tmp_path, monkeypatch):
-    from vexo import runner
-    from vexo.config import settings
-
-    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
-    popups = []
-    monkeypatch.setattr(runner.desktop, "notify", popups.append)
-    monkeypatch.setattr(status, "overlay_installed", lambda: True)
-    monkeypatch.setitem(settings, "popups", False)
-    runner.announce("Send it?")
-    assert popups == [] and _read(tmp_path)["text"] == "Send it?"
-    monkeypatch.setitem(settings, "popups", True)
-    runner.announce("Done")
-    assert popups == ["Done"]
-    status.clear()
-
-
-def test_reading_time_grows_with_the_text_and_a_question_waits_for_the_answer():
-    from vexo import runner
-    from vexo.config import settings
-
-    assert runner.reading_time("Done") < runner.reading_time("one two three four five six seven eight nine ten") <= 12
-    assert runner.reading_time("Send it?") == settings["ask_window"]

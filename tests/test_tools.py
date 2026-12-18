@@ -1,4 +1,21 @@
+"""The tools Claude can call."""
+
+import pytest
+
 from vexo import desktop, tools
+
+
+@pytest.mark.parametrize("call", [
+    lambda: tools.click(1, 2), lambda: tools.scroll("down"), lambda: tools.type_text("hi"),
+    lambda: tools.press_keys("Return"),
+])
+def test_action_tools_return_the_screen(call, monkeypatch):
+    for name in ("click", "scroll_window", "type_text", "press"):
+        monkeypatch.setattr(desktop, name, lambda *a, **k: None)
+    monkeypatch.setattr(desktop, "screenshot", lambda: b"jpeg")
+    monkeypatch.setattr(tools.time, "sleep", lambda s: None)
+    done, picture = call()
+    assert isinstance(done, str) and picture.data == b"jpeg"
 
 
 def test_list_windows_reads_hyprland_057_data(monkeypatch):

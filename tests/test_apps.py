@@ -1,3 +1,5 @@
+"""Finding apps by name."""
+
 from pathlib import Path
 
 from vexo.apps import App, list_apps, match_app
@@ -37,3 +39,14 @@ def test_match_unknown_returns_none():
 def test_match_prefers_exact_over_partial():
     apps = [App("Code - OSS", "oss.desktop"), App("Code", "code.desktop")]
     assert match_app("code", apps) == apps[1]
+
+
+def test_a_short_name_is_not_guessed_when_several_apps_have_it():
+    from vexo.apps import match_app
+
+    apps = [App("Visual Studio Code", "vscode.desktop"), App("Claude Code", "claude.desktop"),
+            App("Codex", "codex.desktop"), App("LibreOffice Writer", "writer.desktop")]
+    assert match_app("code", apps, cutoff=0.8) is None  # was Codex
+    assert match_app("codex", apps, cutoff=0.8).name == "Codex"
+    assert match_app("studio", apps, cutoff=0.8).name == "Visual Studio Code"
+    assert match_app("writer", apps, cutoff=0.8).name == "LibreOffice Writer"

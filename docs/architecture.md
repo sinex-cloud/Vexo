@@ -1,0 +1,47 @@
+# Architecture
+
+Vexo listens to your microphone, decides if a sentence is for it, and either runs a fast local command or hands the sentence to an AI model that can see and control the desktop.
+
+## The path of one sentence
+
+    microphone (pw-record, 16 kHz)            audio.py
+      -> speech detection (Silero VAD)        audio.py
+      -> speech to text (faster-whisper)      speech.py     runs on this machine
+      -> wake phrase + voice check            wake.py       "Hey Vexo", then your voice print
+      -> Daemon decides what to do            daemon.py     wake / sleep / ask / stop / steer
+           |-- fast command, no model         fastlane.py   about 0.2 s, runs through desktop.py
+           '-- everything else -> the model   agent.py      Claude Code CLI, calls tools.py
+      -> what you see                         status.py     state file read by the overlay plugin
+
+`runner.py` is the loop that connects these. `cli.py` is the `vexo` command. `__main__.py` only calls `cli.main`.
+
+## Modules (src/vexo)
+
+| Module | One job |
+|---|---|
+| `cli.py` | Parses `vexo <command>` and runs the one-shot commands (`say`, `once`, `mic`, `config`, `stop`). |
+| `runner.py` | The always-on loop behind `vexo run`: record a sentence, transcribe, join unfinished sentences, call the Daemon, show replies, reopen a lost microphone. |
+| `daemon.py` | The state machine: muted, sleeping, listening, asking, working. Decides what is for Vexo, what is a fast command, what goes to the model, and handles stop and steering. No audio and no desktop code. |
+| `wake.py` | Wake phrase matching, the voice check (sherpa-onnx speaker model), enrolling your voice. |
+| `speech.py` | Speech to text, the noise filter, "is this sentence finished?", choosing GPU or CPU and the model. |
+| `audio.py` | Microphone frames, speech detection, recording to disk with `--record`, microphone level check. |
+| `fastlane.py` | Matches short commands ("scroll down", "workspace three", "open firefox") and runs them without a model. |
+| `agent.py` | One long-running Claude Code process; sends requests, reports each tool call, enforces timeouts. |
+| `tools.py` | The MCP tools the model may call: screenshot, click, type, keys, windows, open app. |
+| `desktop.py` | Every call that looks at or controls the desktop (Hyprland, `ydotool`, `wtype`, `grim`, `wpctl`). |
+| `apps.py` | Finds apps by name from desktop entries. |
+| `status.py` | Writes `$XDG_RUNTIME_DIR/vexo/state.json` for the overlay; detects whether the overlay is installed. |
+| `config.py` | Settings with validation; unknown or wrong keys warn and fall back to defaults. |
+| `doctor.py` | `vexo doctor`: checks tools, login, permissions, models, services. |
+| `service.py` | `vexo install-service`: the systemd user service. |
+| `log.py`, `errors.py` | One logger (what you say is logged only with `--debug`); errors that explain how to fix them. |
+
+`overlay-plugin/` is the Omarchy/Quickshell plugin that draws the V. `bench/` holds speed benchmarks. `tests/` mirrors the modules: `test_<module>.py` tests `<module>.py`; `helpers.py` holds the fakes shared by the Daemon tests.
+
+## Rules the code follows
+
+- **Local first.** Speech to text, the wake phrase, the voice check and fast commands run on your machine. Only requests that need a model leave it, and only to the model you chose.
+- **A mistake never stops Vexo.** Bad config lines are skipped with a warning. A failed popup or overlay write is logged, not raised.
+- **What you say is private.** Spoken text is logged only with `vexo run --debug`; audio is saved only with `--record`.
+- **Ask before anything irreversible.** Today this is an instruction to the model; a check in code is planned (see the roadmap).
+- **Interfaces appear with the second implementation.** The model and desktop backends will become interfaces when a second one is added, not before.
