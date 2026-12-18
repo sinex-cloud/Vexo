@@ -117,10 +117,7 @@ uv run vexo uninstall-service        # removes it
 It never replaces a service file it did not write, unless you pass `--force`. To show the V (Omarchy only):
 
 ```bash
-ln -s "$PWD/overlay-plugin" ~/.config/omarchy/plugins/sinex-cloud.vexo-overlay
-omarchy-shell shell rescanPlugins
-omarchy plugin enable sinex-cloud.vexo-overlay
-omarchy-restart-shell
+uv run vexo install-overlay --now    # copies the plugin, enables it, restarts the Omarchy shell (the bar blinks once)
 ```
 
 Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. With the overlay installed, set `popups = true` if you also want popups.

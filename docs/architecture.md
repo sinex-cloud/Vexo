@@ -37,10 +37,11 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `config.py` | Settings with validation; unknown or wrong keys warn and fall back to defaults. |
 | `doctor.py` | `vexo doctor`: checks tools, login, permissions, models, services. |
 | `wizard.py` | `vexo setup`: the first-run guide. Logic only; the commands it runs are passed in, so it is tested without a microphone. |
+| `plugin.py` | `vexo install-overlay`: copies the overlay into Omarchy's plugin folder and enables it. |
 | `service.py` | `vexo install-service`: the systemd user service. |
 | `log.py`, `errors.py` | One logger (what you say is logged only with `--debug`); errors that explain how to fix them. |
 
-`overlay-plugin/` is the Omarchy/Quickshell plugin that draws the V. `bench/` holds speed benchmarks. `tests/` mirrors the modules: `test_<module>.py` tests `<module>.py`; `helpers.py` holds the fakes shared by the Daemon tests.
+`src/vexo/overlay/` is the Omarchy/Quickshell plugin that draws the V (`overlay-plugin` in the repo root links to it; `plugin.py` installs it). `bench/` holds speed benchmarks. `tests/` mirrors the modules: `test_<module>.py` tests `<module>.py`; `helpers.py` holds the fakes shared by the Daemon tests.
 
 ## Rules the code follows
 

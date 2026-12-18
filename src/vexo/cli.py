@@ -128,6 +128,9 @@ def main(argv: list[str] | None = None) -> None:
     install.add_argument("--now", action="store_true", help="also enable and start it right away")
     install.add_argument("--force", action="store_true", help="replace a service file Vexo did not write")
     sub.add_parser("uninstall-service", help="stop Vexo and remove the login service")
+    overlay = sub.add_parser("install-overlay", help="put the V overlay into Omarchy (needs Omarchy)")
+    overlay.add_argument("--now", action="store_true", help="also enable it and restart the Omarchy shell (the bar blinks once)")
+    overlay.add_argument("--force", action="store_true", help="replace an overlay folder Vexo did not make")
     sub.add_parser("config", help="show the settings in use and any mistakes in your config file")
     routines = sub.add_parser("routines", help="list the tasks Vexo learned, or forget one")
     routines.add_argument("--forget", metavar="NAME", help="forget the routine with this name")
@@ -139,6 +142,13 @@ def main(argv: list[str] | None = None) -> None:
         from vexo import doctor
 
         sys.exit(doctor.report(doctor.check_all(), args.json))
+    elif args.cmd == "install-overlay":
+        from vexo import plugin
+
+        try:
+            print(plugin.install(args.now, args.force))
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            sys.exit(f"vexo: {e}")
     elif args.cmd == "config":
         cmd_config()
     elif args.cmd == "routines":

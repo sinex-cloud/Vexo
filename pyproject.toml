@@ -1,14 +1,14 @@
 [project]
 name = "vexo-assistant"
 version = "0.1.0"
-description = "Hands-free voice control for a Hyprland (Omarchy) desktop: fast local commands, Claude for the rest"
+description = "Hands-free voice control for a Hyprland (Omarchy) desktop: fast local commands, an AI model for the rest"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["voice-assistant", "voice-control", "hyprland", "omarchy", "wayland", "claude", "whisper", "linux"]
 classifiers = [
     "Development Status :: 3 - Alpha",
-    "Environment :: X11 Applications",
+    "Environment :: No Input/Output (Daemon)",
     "Intended Audience :: End Users/Desktop",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3.12",

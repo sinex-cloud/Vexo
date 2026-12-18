@@ -1,6 +1,6 @@
 """Draws the logo, the animated banner and the state strip. Run: python3 docs/assets/generate.py
 
-The colours and the V shape match overlay-plugin/Vexo.qml. Output is plain SVG, no fonts or images to download."""
+The colours and the V shape match src/vexo/overlay/Vexo.qml. Output is plain SVG, no fonts or images to download."""
 
 from pathlib import Path
 
