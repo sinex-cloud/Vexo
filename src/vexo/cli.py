@@ -50,6 +50,14 @@ def cmd_mic() -> None:
     mic.close()
     print(audio.mic_verdict(pcm))
 
+def cmd_setup() -> None:
+    """The first-run guide: check, microphone, voice, AI choice, start at login."""
+    from vexo import service, wake, wizard
+
+    sys.exit(wizard.run(mic=cmd_mic, enroll=wake.enroll, enrolled=wake.VOICE_FILE.exists,
+                        install=lambda: service.install(now=True)))
+
+
 def cmd_config() -> None:
     """Every setting in use, marking the ones you changed, and any mistakes found in the file."""
     from vexo import config
@@ -107,6 +115,7 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="vexo")
     p.add_argument("--version", action="version", version=f"vexo {_version()}")
     sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("setup", help="first run: check everything, record your voice, start at login")
     sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
     sub.add_parser("once", help="listen for one sentence and run it")
     sub.add_parser("enroll", help="record your voice for the voice check")
@@ -141,6 +150,8 @@ def main(argv: list[str] | None = None) -> None:
             print(service.install(args.now, args.force) if args.cmd == "install-service" else service.uninstall())
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             sys.exit(f"vexo: {e}")
+    elif args.cmd == "setup":
+        cmd_setup()
     elif args.cmd == "say":
         cmd_say(" ".join(args.text))
     elif args.cmd == "once":

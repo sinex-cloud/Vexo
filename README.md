@@ -86,11 +86,11 @@ You need Hyprland on Wayland, [`uv`](https://docs.astral.sh/uv/), `grim`, `wtype
 ```bash
 git clone https://github.com/sinex-cloud/Vexo.git && cd Vexo
 uv sync
-uv run vexo doctor      # checks everything and says how to fix what is missing
-uv run vexo mic         # is the microphone loud enough?
-uv run vexo enroll      # record your voice, so only you can wake it
-uv run vexo run         # try it. Say "Hey Vexo, open the browser". Ctrl+C quits
+uv run vexo setup       # checks everything, tests the mic, records your voice, starts Vexo at login
+uv run vexo run         # or try it in a terminal. Say "Hey Vexo, open the browser". Ctrl+C quits
 ```
+
+`vexo setup` asks before each step and tells you how to fix anything missing. The same steps one by one: `vexo doctor`, `vexo mic`, `vexo enroll`.
 
 <details>
 <summary><b>One-time setup for <code>ydotool</code> (mouse and keyboard)</b></summary>

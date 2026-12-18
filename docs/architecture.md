@@ -36,6 +36,7 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `status.py` | Writes `$XDG_RUNTIME_DIR/vexo/state.json` for the overlay; detects whether the overlay is installed. |
 | `config.py` | Settings with validation; unknown or wrong keys warn and fall back to defaults. |
 | `doctor.py` | `vexo doctor`: checks tools, login, permissions, models, services. |
+| `wizard.py` | `vexo setup`: the first-run guide. Logic only; the commands it runs are passed in, so it is tested without a microphone. |
 | `service.py` | `vexo install-service`: the systemd user service. |
 | `log.py`, `errors.py` | One logger (what you say is logged only with `--debug`); errors that explain how to fix them. |
 
