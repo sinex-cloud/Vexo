@@ -247,7 +247,7 @@ Looking at the screen uses more of them than plain questions do.
 then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
 
 **Can it do something dangerous?** It can click and type like you can. Closing a window and the close and delete shortcuts (`ctrl+w`, `alt+F4`, `Delete` ...)
-are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action. Sending, paying and installing are not locked yet:
+are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it. Sending, paying and installing are not locked yet:
 Vexo cannot tell from a click or a key what will be sent, so for those the AI is only told to ask first.
 
 ## Settings and troubleshooting
