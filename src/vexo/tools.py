@@ -8,6 +8,7 @@ from vexo import desktop, safety
 
 server = MCPServer("vexo")
 SETTLE = 0.4  # seconds for the screen to react before it is photographed
+MAX_CLICKS, MAX_SCROLL, MAX_TEXT = 3, 50, 2000  # limits, so one bad call cannot flood the desktop
 
 
 def _then_look(done: str) -> list:
@@ -26,20 +27,22 @@ def screenshot() -> Image:
 def click(x: int, y: int, button: str = "left", count: int = 1) -> list:
     """Click at screenshot coordinates. button: left, right or middle. count 2 double-clicks.
     Returns the screen afterwards."""
-    desktop.click(x, y, button, count)
+    desktop.click(x, y, button, min(max(count, 1), MAX_CLICKS))
     return _then_look("clicked")
 
 
 @server.tool()
 def scroll(direction: str, amount: int = 5) -> list:
     """Scroll the focused window: up, down, left or right. Returns the screen afterwards."""
-    desktop.scroll_window(direction, amount)
+    desktop.scroll_window(direction, min(max(amount, 1), MAX_SCROLL))
     return _then_look("scrolled")
 
 
 @server.tool()
 def type_text(text: str) -> list:
-    """Type text where the cursor is. Returns the screen afterwards."""
+    """Type text where the cursor is (up to 2000 characters). Returns the screen afterwards."""
+    if len(text) > MAX_TEXT:
+        return [f"text too long: type at most {MAX_TEXT} characters at a time"]
     desktop.type_text(text)
     return _then_look("typed")
 

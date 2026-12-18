@@ -48,3 +48,37 @@ def test_a_workspace_outside_1_to_10_is_refused_and_nothing_moves(number, monkey
     assert "1 to 10" in tools.focus_workspace(number)
     assert "1 to 10" in tools.move_window_to_workspace(number)
     assert done == []
+
+
+@pytest.fixture
+def seen(monkeypatch):
+    """Calls that reach the desktop, with nothing real happening."""
+    calls = []
+    monkeypatch.setattr(desktop, "click", lambda x, y, button, count: calls.append(("click", count)))
+    monkeypatch.setattr(desktop, "scroll_window", lambda direction, amount: calls.append(("scroll", amount)))
+    monkeypatch.setattr(desktop, "type_text", lambda text: calls.append(("type", len(text))))
+    monkeypatch.setattr(tools, "_then_look", lambda done: [done])
+    return calls
+
+
+def test_a_huge_click_count_is_cut_to_a_triple_click(seen):
+    tools.click(1, 1, count=100000)
+    assert seen == [("click", 3)]
+
+
+def test_a_zero_or_negative_click_count_is_one_click(seen):
+    tools.click(1, 1, count=0)
+    tools.click(1, 1, count=-5)
+    assert seen == [("click", 1), ("click", 1)]
+
+
+def test_a_huge_scroll_is_cut_down(seen):
+    tools.scroll("down", amount=10**6)
+    tools.scroll("up", amount=-4)
+    assert seen == [("scroll", 50), ("scroll", 1)]
+
+
+def test_very_long_text_is_refused_not_typed(seen):
+    assert "too long" in tools.type_text("x" * 5000)[0]
+    tools.type_text("x" * 2000)
+    assert seen == [("type", 2000)]
