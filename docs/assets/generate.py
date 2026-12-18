@@ -1,4 +1,4 @@
-"""Draws the logo, the animated banner and the state strip. Run: python3 docs/assets/generate.py
+"""Draws the logo, the animated banner, the state strip and the click-marker figure. Run: python3 docs/assets/generate.py
 
 The colours and the V shape match src/vexo/overlay/Vexo.qml. Output is plain SVG, no fonts or images to download."""
 
@@ -113,8 +113,46 @@ def states() -> str:
             '<g font-family="Inter, \'Segoe UI\', system-ui, sans-serif">' + "".join(out) + "</g></svg>\n")
 
 
+def marker() -> str:
+    """The click marker: a cursor arrow glides onto a button, presses, and fades. An illustration, not a recording."""
+    arrow = "M0,0 L0,17 L4.4,13 L7.4,20 L10.2,18.8 L7.3,12 L12.6,12 Z"
+    tx, ty = 780, 150  # the tip lands here: the middle of the button
+    keys = 'keyTimes="0;.22;.5;.62;.78;1" dur="4.2s" repeatCount="indefinite"'
+    glide = (f'<animateTransform attributeName="transform" type="translate" {keys} calcMode="spline" '
+             f'keySplines=".2 .7 .2 1;0 0 1 1;0 0 1 1;0 0 1 1;0 0 1 1" '
+             f'values="{tx - 120} {ty - 70};{tx} {ty};{tx} {ty};{tx} {ty};{tx} {ty};{tx - 120} {ty - 70}"/>')
+    fade = f'<animate attributeName="opacity" {keys} values="0;1;1;1;0;0"/>'
+    press = ('<animateTransform attributeName="transform" type="scale" additive="sum" keyTimes="0;.5;.56;.62;1" dur="4.2s" '
+             'repeatCount="indefinite" values="1.7;1.7;1.4;1.7;1.7"/>')
+    flash = ('<animate attributeName="fill" keyTimes="0;.5;.56;.8;1" dur="4.2s" repeatCount="indefinite" '
+             'values="#2a2c52;#2a2c52;#3d3f7a;#2a2c52;#2a2c52"/>')
+    pill = (f'<g transform="translate(383 16)"><rect width="230" height="52" rx="22" fill="#0b0c18" stroke="{bar_color("working", 3)}" '
+            f'stroke-opacity=".7"/><g transform="translate(18 8) scale(.62)">{v_bars(0, 6, "working", animate=True)}</g>'
+            f'<text x="104" y="24" font-size="11" font-weight="700" letter-spacing="1.5" fill="{bar_color("working", 3)}">WORKING</text>'
+            '<text x="104" y="40" font-size="12" fill="#eceefa">Clicking Continue</text></g>')
+    window = ('<g transform="translate(40 84)"><rect width="916" height="170" rx="14" fill="#10111f" stroke="#26284a"/>'
+              '<circle cx="24" cy="22" r="5" fill="#ff6f91"/><circle cx="42" cy="22" r="5" fill="#ffd166"/>'
+              '<circle cx="60" cy="22" r="5" fill="#35e0d0"/>'
+              '<rect x="48" y="64" width="360" height="12" rx="6" fill="#1c1e3a"/><rect x="48" y="90" width="520" height="12" rx="6" fill="#1c1e3a"/>'
+              '<rect x="48" y="116" width="300" height="12" rx="6" fill="#1c1e3a"/>'
+              f'<rect x="{tx - 40 - 75}" y="{ty - 84 - 22}" width="150" height="44" rx="11" fill="#2a2c52" stroke="#8a6bff" stroke-opacity=".6">{flash}</rect>'
+              f'<text x="{tx - 40}" y="{ty - 84 + 5}" font-size="15" font-weight="600" fill="#eceefa" text-anchor="middle">Continue</text></g>')
+    cursor = (f'<g><g>{glide}{fade}<g transform="scale(1.7)">{press}'
+              f'<path d="{arrow}" transform="translate(2 3)" fill="#000" fill-opacity=".35"/>'
+              f'<path d="{arrow}" fill="url(#cg)" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></g></g></g>')
+    defs = ('<defs><linearGradient id="cg" x1="0" y1="0" x2="13" y2="20" gradientUnits="userSpaceOnUse">'
+            '<stop offset="0" stop-color="#35e0d0"/><stop offset=".55" stop-color="#8a6bff"/><stop offset="1" stop-color="#ff6f91"/>'
+            '</linearGradient></defs>')
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 996 274" width="996" height="274" role="img" '
+            'aria-label="Illustration: a cursor arrow glides onto the button the AI is about to click, while the V says Working">'
+            f'{defs}<g font-family="Inter, \'Segoe UI\', system-ui, sans-serif"><rect width="996" height="274" rx="20" fill="#080912"/>'
+            f'{pill}{window}{cursor}'
+            '<text x="978" y="262" font-size="11" fill="#6c6e8c" text-anchor="end">illustration of the click marker</text></g></svg>\n')
+
+
 if __name__ == "__main__":
     ICON.write_text(icon())
     (HERE / "banner.svg").write_text(banner())
     (HERE / "states.svg").write_text(states())
-    print("wrote", ICON.name, "banner.svg", "states.svg")
+    (HERE / "marker.svg").write_text(marker())
+    print("wrote", ICON.name, "banner.svg", "states.svg", "marker.svg")

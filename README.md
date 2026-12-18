@@ -76,6 +76,8 @@ A small overlay under the bar, made of seven sound bars in the shape of a V. It 
 
 <p align="center"><img src="docs/assets/states.svg" alt="The five states of the V: asleep, listening, working, asking, muted" width="100%"></p>
 
+<p align="center"><img src="docs/assets/marker.svg" alt="Illustration: a cursor arrow glides onto the button the AI is about to click, while the V says Working" width="100%"></p>
+
 While the AI works, the V names the current action ("Clicking", "Opening firefox"). Replies and errors appear there too, so
 there are no popups. It ignores clicks and hides when Vexo is not running. It needs Omarchy; without it replies show as desktop popups.
 When the AI is about to click, a cursor arrow glides onto the spot and presses, so you always see where.
