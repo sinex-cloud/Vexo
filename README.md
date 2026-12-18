@@ -211,7 +211,7 @@ Saved in `~/.local/share/vexo/routines.json`. Tested on a real desktop for a two
 | `"claude"` (default) | Claude through your Claude plan and the Claude Code CLI | none, you sign in with `claude` | ✅ works, tested on a real desktop |
 | `"openrouter"` | hundreds of models, some free | `OPENROUTER_API_KEY` | 🧪 new, tested against a fake server only |
 | `"gemini"` | Google Gemini by API key (its OpenAI-compatible endpoint) | `GEMINI_API_KEY` | 🧪 new, address taken from Google's docs and forum, not tried live |
-| `"ollama"` | a model on your own machine | none | 🧪 run for real with `qwen3-vl:4b`: it called tools and read screenshots, 9 to 16 s an answer on an 8 GB GPU, and misread a clock once |
+| `"ollama"` | a model on your own machine | none | 🧪 run for real with `qwen3-vl:4b-instruct` (`ollama pull qwen3-vl:4b-instruct`): it read the screen and answered in 1 to 2 s on an 8 GB GPU. Avoid the `qwen3-vl:4b` "thinking" build: 13 s and more per answer. Only three read-only questions were tried, not clicking |
 | `"openai"` | OpenAI, or any OpenAI-compatible service (LM Studio, vLLM) with `openai_base_url` | `OPENAI_API_KEY` | 🧪 new, tested against a fake server only |
 | Codex, Copilot | their own subscriptions | | 🔜 planned |
 
