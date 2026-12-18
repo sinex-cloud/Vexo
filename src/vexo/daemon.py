@@ -149,6 +149,13 @@ class Daemon:
         safety.revoke()
         self.note("Stopped")
 
+    def wake_now(self) -> None:
+        """The wake shortcut: listen as if you had said "Vexo". Your voice is still checked."""
+        if not self.muted:
+            self._keep_open()
+            self.note("Listening")
+        self._publish()
+
     def stop_now(self) -> None:
         """The stop shortcut: same as saying stop."""
         self._stop()

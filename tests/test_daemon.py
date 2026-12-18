@@ -208,3 +208,20 @@ def test_heard_text_can_be_a_popup_when_asked_for(monkeypatch):
     r = DaemonRig()
     r.hear("Hey Vexo, close this")
     assert r.notes == ["close this"]
+
+
+def test_the_wake_shortcut_listens_without_the_wake_phrase():
+    r = DaemonRig()
+    r.hear("open the browser")
+    assert r.ran == []  # asleep: no wake phrase, ignored
+    r.daemon.wake_now()
+    assert r.daemon.mode() == "listening"
+    r.hear("workspace two")
+    assert len(r.ran) == 1  # now it runs, with no wake phrase
+
+
+def test_the_wake_shortcut_does_not_unmute():
+    r = DaemonRig()
+    r.hear("Hey Vexo, stop listening")
+    r.daemon.wake_now()
+    assert r.daemon.mode() == "muted"

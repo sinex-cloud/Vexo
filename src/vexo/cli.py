@@ -76,14 +76,24 @@ def cmd_routines(forget: str | None) -> None:
         print('No routines yet. Ask Vexo for something, then say "remember that as <name>".')
 
 
-def cmd_stop() -> None:
-    """What the stop shortcut runs: tells the running Vexo to stop and sleep."""
+def _tell_running(sig: int) -> None:
     from vexo import status
 
     try:
-        os.kill(int(status.pid_file().read_text()), signal.SIGUSR1)
+        os.kill(int(status.pid_file().read_text()), sig)
     except (OSError, ValueError):
         sys.exit("vexo: not running")
+
+
+def cmd_stop() -> None:
+    """What the stop shortcut runs: tells the running Vexo to stop and sleep."""
+    _tell_running(signal.SIGUSR1)
+
+
+def cmd_wake() -> None:
+    """What the wake shortcut runs: Vexo listens now, no wake phrase needed (your voice is still checked)."""
+    _tell_running(signal.SIGUSR2)
+
 
 def _version() -> str:
     from importlib.metadata import PackageNotFoundError, version
@@ -101,6 +111,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("once", help="listen for one sentence and run it")
     sub.add_parser("enroll", help="record your voice for the voice check")
     sub.add_parser("stop", help="tell the running Vexo to stop and sleep (bind it to a key)")
+    sub.add_parser("wake", help="make the running Vexo listen now, without the wake phrase (bind it to a key)")
     sub.add_parser("mic", help="check the microphone level for 5 seconds")
     doc = sub.add_parser("doctor", help="check that everything Vexo needs is installed and working")
     doc.add_argument("--json", action="store_true", help="print the results as JSON")
@@ -136,6 +147,8 @@ def main(argv: list[str] | None = None) -> None:
         cmd_listen_once()
     elif args.cmd == "stop":
         cmd_stop()
+    elif args.cmd == "wake":
+        cmd_wake()
     elif args.cmd == "mic":
         cmd_mic()
     elif args.cmd == "enroll":

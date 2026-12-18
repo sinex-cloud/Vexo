@@ -79,3 +79,16 @@ def test_routines_lists_and_forgets(tmp_path, monkeypatch, capsys):
     assert exc.value.code == 0
     with pytest.raises(SystemExit, match="no routine called"):
         cli.cmd_routines("work mode")
+
+
+def test_vexo_wake_signals_the_running_process(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    (tmp_path / "vexo").mkdir()
+    status.pid_file().write_text(str(os.getpid()))
+    got = []
+    signal.signal(signal.SIGUSR2, lambda *_: got.append(1))
+    cli.cmd_wake()
+    assert got == [1]
+    status.pid_file().unlink()
+    with pytest.raises(SystemExit):
+        cli.cmd_wake()

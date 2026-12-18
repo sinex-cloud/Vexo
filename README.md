@@ -127,12 +127,14 @@ Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. With the overlay
 </details>
 
 <details>
-<summary><b>A key that stops everything</b></summary>
+<summary><b>Keys for stop and wake</b></summary>
 
-`vexo stop` makes the running Vexo stop and sleep, like saying "stop". Bind it in `~/.config/hypr/bindings.lua`:
+`vexo stop` makes the running Vexo stop and sleep, like saying "stop". `vexo wake` makes it listen right now without the wake phrase
+(handy in a noisy room); your voice is still checked. Bind them in `~/.config/hypr/bindings.lua`:
 
 ```lua
 o.bind("SUPER + ALT + V", "Stop Vexo", "/home/YOU/Vexo/.venv/bin/vexo stop")
+o.bind("SUPER + ALT + B", "Wake Vexo", "/home/YOU/Vexo/.venv/bin/vexo wake")
 ```
 </details>
 

@@ -132,6 +132,7 @@ def _listen(record: bool) -> None:
     daemon = Daemon(agent, notify=announce, verbose=record, publish=status.publish,
                     routines=Routines(), replay=replay.run)
     signal.signal(signal.SIGUSR1, lambda *_: daemon.stop_now())  # the stop shortcut
+    signal.signal(signal.SIGUSR2, lambda *_: daemon.wake_now())  # the wake shortcut
     agent.warm_up(announce)  # so the first request does not wait for it
     if wake.VOICE_FILE.exists():
         wake.embed(np.zeros(16000, np.int16))  # load now, not on first use
