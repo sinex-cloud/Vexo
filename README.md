@@ -290,7 +290,7 @@ silence = 0.3            # pause that ends a sentence
 speech_model = "auto"    # small.en on a GPU or on battery, base.en on a CPU-only machine
 speech_device = "auto"   # the GPU only while plugged in ("cuda" or "cpu" to force)
 continue_wait = 4.0      # wait for the rest of a sentence that stops mid-way
-hold = 1.0               # wait for more after a sentence for the AI (0 = send at once)
+hold = 0.5               # wait for more after a sentence for the AI (0 = send at once)
 speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
 follow_up_threshold = 0.3  # voice check while awake
 short_threshold = 0.2    # voice check for a reply of 3 words or fewer ("yes", "no"): one word embeds poorly
