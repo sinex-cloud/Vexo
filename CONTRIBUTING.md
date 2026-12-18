@@ -21,6 +21,7 @@ Want to add GNOME, KDE, niri or X11? Read `docs/adding-a-compositor.md`.
 - Anything that sends or deletes on the user's behalf must ask first, in code, not only in a prompt.
 - Do not log what the user says unless `--record` or debug is on.
 - Plain commit messages that say what changed and why.
+- `main` is protected: the `tests` checks must pass, history stays linear (rebase or squash, no merge commits), and force pushes are blocked.
 
 ## Reporting bugs
 Open an issue with your Hyprland version, GPU or CPU, and the output of `vexo --version`.
