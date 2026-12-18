@@ -6,6 +6,10 @@ Voice control for an Omarchy (Hyprland) laptop. Say "Hey Vexo" or just "Vexo", t
 Common commands run at once. Everything else goes to Claude, which can see the
 screen and use the mouse and keyboard.
 
+> **Early development.** Vexo works on the author's Hyprland laptop. It has not been tested
+> elsewhere yet, the install steps will change, and some features described below are
+> still being built. Not ready for everyday use. Bug reports and testers are welcome.
+
 ## Setup
 
 Needs `uv`, Claude Code (signed in), `grim`, `wtype`, and `ydotool`:
@@ -158,3 +162,8 @@ long Claude took. What you said is logged only with `--debug`.
 ## License
 
 MIT, see [LICENSE](LICENSE).
+
+## Not affiliated
+
+Vexo is an independent project. It is not made by, or connected to, Anthropic, OpenAI,
+Google or GitHub. Their names are used only to say which tools Vexo can work with.
