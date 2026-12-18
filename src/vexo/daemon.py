@@ -210,19 +210,19 @@ class Daemon:
         self.routines.add(name, [self.last_request], steps)
         self.notify(f"Remembered as {name}. Say it and it runs, with no AI.")
 
-    def _answer(self, command: str, gen: int) -> str:
+    def _answer(self, command: str, gen: int) -> tuple[str, str]:
         """A saved routine runs on this laptop; anything else, or a routine that fails, goes to the AI."""
         steps = self.routines.find(command) if self.routines is not None else None
         if steps and self.replay:
             try:
                 self.replay(steps, lambda: gen == self.gen)
-                return "Done."
+                return "Done.", "saved routine"
             except Exception as e:  # the screen is not as it was: let the AI do it
                 log.warning(f"saved routine failed ({e}); asking the AI")
         reply = self.agent.ask(command)
         if gen == self.gen:
             self.last_request, self.last_steps = self.current, list(getattr(self.agent, "steps", []))
-        return reply
+        return reply, "the AI"
 
     def _log_delay(self, what: str, ended_at: float | None = None) -> None:
         ended_at = self._ended_at if ended_at is None else ended_at
@@ -233,9 +233,9 @@ class Daemon:
         ignored = False
         try:
             started = self.clock()
-            reply = self._answer(command, gen)
+            reply, how = self._answer(command, gen)
             since = "" if ended_at is None else f" ({self.clock() - ended_at:.1f}s since you stopped)"
-            log.info(f"claude took {self.clock() - started:.1f}s{since}")
+            log.info(f"{how} took {self.clock() - started:.1f}s{since}")
             if gen != self.gen:  # stopped or steered meanwhile
                 return
             if reply.strip(" .!").upper() == "IGNORE":  # chatter: say nothing, keep waiting

@@ -44,7 +44,7 @@ def syntax() -> str:
         pos = json.loads(_run(["hyprctl", "cursorpos", "-j"]))
         probe = f"hl.dsp.cursor.move({{ x = {int(pos['x'])}, y = {int(pos['y'])} }})"
         _syntax = "lua" if _dispatch(probe) == "ok" else "legacy"
-        log.info(f"Hyprland takes {_syntax} dispatch commands")
+        log.debug(f"Hyprland takes {_syntax} dispatch commands")
     return _syntax
 
 
