@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- CI: read-only token, locked dependency install, a coverage floor of 88%, and Dependabot for dependencies and Actions. `SECURITY.md` now lists what is enforced in code and what is only a request to the AI.
 - The systemd unit sets `NoNewPrivileges=yes` and escapes `%` and `$` in the Python path.
 - Privacy: the data folder (`~/.local/share/vexo`, with your voice print and recordings) is now closed to other users of the machine (mode 700) and the voice print is mode 600. An older Vexo left the folder at 755 and the files at 644; the service fixes the folder when it starts.
 - `vexo doctor` finds a ydotool daemon that was started without systemd.
