@@ -127,7 +127,7 @@ def _overlay() -> list[Check]:
     if status.overlay_installed():
         return [Check("overlay", OK, "the V overlay plugin is installed")]
     return [Check("overlay", WARN, "not installed: replies show as desktop popups instead",
-                  "Omarchy only: omarchy plugin add <the vexo-overlay folder>  (optional)")]
+                  "Omarchy only (optional): vexo install-overlay --now")]
 
 
 def _config() -> list[Check]:

@@ -83,3 +83,70 @@ def test_doctor_checks_claude_when_it_is_the_provider(monkeypatch):
     monkeypatch.setitem(doctor.config.settings, "provider", "claude")
     monkeypatch.setattr(doctor, "_which", lambda tool: None)
     assert doctor._provider()[0].name == "claude"
+
+
+def done(out="", code=0):
+    return lambda argv, timeout=10: subprocess.CompletedProcess(argv, code, out, "")
+
+
+def test_ydotool_needs_its_daemon_and_uinput(monkeypatch):
+    monkeypatch.setattr(doctor, "_which", lambda tool: "/usr/bin/" + tool)
+    monkeypatch.setattr(doctor, "_run", done("inactive"))
+    monkeypatch.setattr(doctor.os, "access", lambda path, mode: False)
+    by_name = {c.name: c for c in doctor._input()}
+    assert by_name["ydotool daemon"].status == doctor.FAIL and "enable --now ydotool" in by_name["ydotool daemon"].fix
+    assert by_name["/dev/uinput"].status == doctor.FAIL and "input" in by_name["/dev/uinput"].fix
+    monkeypatch.setattr(doctor, "_run", done("active"))
+    monkeypatch.setattr(doctor.os, "access", lambda path, mode: True)
+    assert all(c.status == doctor.OK for c in doctor._input())
+
+
+def test_hyprland_checks(monkeypatch):
+    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
+    assert doctor._hyprland()[0].status == doctor.FAIL
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "x")
+    monkeypatch.setattr(doctor, "_which", lambda tool: None)
+    assert doctor._hyprland()[0].name == "hyprctl" and doctor._hyprland()[0].status == doctor.FAIL
+    monkeypatch.setattr(doctor, "_which", lambda tool: "/usr/bin/hyprctl")
+    monkeypatch.setattr(doctor, "_run", done('{"tag": "v0.57.2"}'))
+    assert "v0.57.2" in doctor._hyprland()[0].detail
+    monkeypatch.setattr(doctor, "_run", done("not json"))
+    assert doctor._hyprland()[0].status == doctor.WARN
+
+
+def test_models_are_warnings_with_a_fix_not_failures(monkeypatch, tmp_path):
+    from vexo import wake
+
+    monkeypatch.setattr(wake, "MODEL_FILE", tmp_path / "speaker.onnx")
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    checks = {c.name: c for c in doctor._models()}
+    assert {c.status for c in checks.values()} == {doctor.WARN}
+    assert checks["your voice"].fix == "vexo enroll"
+    (tmp_path / "speaker.onnx").write_text("x")
+    (tmp_path / "voice.npy").write_text("x")
+    (tmp_path / "hf" / "hub" / "models--Systran--faster-whisper-small.en").mkdir(parents=True)
+    assert {c.status for c in doctor._models()} == {doctor.OK}
+
+
+def test_system_checks_never_fail_on_a_laptop_without_a_gpu(monkeypatch):
+    monkeypatch.setattr(doctor, "_which", lambda tool: None)
+    checks = {c.name: c for c in doctor._system()}
+    assert checks["gpu"].status == doctor.OK and "CPU" in checks["gpu"].detail
+    assert checks["service"].status == doctor.OK and "not running" in checks["service"].detail
+
+
+def test_low_disk_space_is_a_warning(monkeypatch):
+    monkeypatch.setattr(doctor, "_which", lambda tool: None)
+    monkeypatch.setattr(doctor.shutil, "disk_usage", lambda path: type("U", (), {"free": 1_000_000_000})())
+    assert {c.name: c for c in doctor._system()}["disk space"].status == doctor.WARN
+
+
+def test_overlay_and_config_messages(monkeypatch):
+    from vexo import status
+
+    monkeypatch.setattr(status, "overlay_installed", lambda: False)
+    missing = doctor._overlay()[0]
+    assert missing.status == doctor.WARN and "install-overlay" in missing.fix
+    monkeypatch.setattr(doctor.config, "problems", ["unknown setting 'wak'"])
+    assert doctor._config()[0].status == doctor.WARN and "wak" in doctor._config()[0].detail
