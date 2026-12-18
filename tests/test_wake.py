@@ -282,3 +282,15 @@ def test_the_microphone_is_closed_even_when_recording_fails(monkeypatch):
     with pytest.raises(RuntimeError):
         record("Hey Vexo")
     assert closed == [True]
+
+
+def test_your_voice_print_is_kept_private(tmp_path, monkeypatch):
+    """The voice print identifies you: only you may read it, and the folder it lives in is closed to others."""
+    folder = tmp_path / "vexo"
+    folder.mkdir(mode=0o755)
+    folder.chmod(0o755)
+    monkeypatch.setattr(wake, "VOICE_FILE", folder / "voice.npy")
+    monkeypatch.setattr(wake, "embed", lambda pcm: np.array([1.0, 0.5]))
+    wake.enroll(record=lambda sentence: np.ones(16000, np.int16), say=lambda *_: None)
+    assert (wake.VOICE_FILE.stat().st_mode & 0o777) == 0o600
+    assert (folder.stat().st_mode & 0o777) == 0o700

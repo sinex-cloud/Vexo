@@ -16,6 +16,13 @@ CONFIG_FILE = _xdg("XDG_CONFIG_HOME", ".config") / "vexo" / "config.toml"
 INSTRUCTIONS_FILE = CONFIG_FILE.parent / "instructions.txt"  # your own rules for Claude, one per line
 DATA_DIR = _xdg("XDG_DATA_HOME", ".local/share") / "vexo"
 
+def private_dir(path: Path) -> Path:
+    """Make the folder if needed and close it to everyone but you: it holds your voice print and what you said."""
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.chmod(0o700)
+    return path
+
+
 _DEFAULTS = {
     "wake": "hey vexo",
     "window": 20.0,  # seconds it stays awake after a command or an answer

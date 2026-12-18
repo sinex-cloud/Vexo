@@ -8,7 +8,7 @@ from difflib import SequenceMatcher
 
 import numpy as np
 
-from vexo.config import DATA_DIR, settings
+from vexo.config import DATA_DIR, private_dir, settings
 from vexo.log import debug_on as log_debug
 from vexo.log import log
 
@@ -54,7 +54,7 @@ def download_model() -> None:
     if MODEL_FILE.exists():
         return
     log.info(f"downloading the speaker model (about 26 MB, one time) from {MODEL_URL}")
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    private_dir(DATA_DIR)
     part = MODEL_FILE.with_suffix(".part")
     try:
         urllib.request.urlretrieve(MODEL_URL, part)
@@ -152,5 +152,7 @@ def enroll(record=None, say=print) -> None:
         if pcm is None:
             sys.exit("Heard nothing. Check the microphone and run 'vexo enroll' again.")
         prints.append(_unit(embed(pcm)))
+    private_dir(VOICE_FILE.parent)
     np.save(VOICE_FILE, np.mean(prints, axis=0))
+    VOICE_FILE.chmod(0o600)
     say("Voice saved. No audio was kept.")

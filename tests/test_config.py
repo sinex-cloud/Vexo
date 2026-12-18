@@ -43,3 +43,16 @@ def test_broken_toml_never_raises(tmp_path):
 def test_data_dir_follows_xdg(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
     assert config._xdg("XDG_DATA_HOME", ".local/share") == tmp_path
+
+
+def test_private_dir_is_made_for_you_alone(tmp_path):
+    folder = config.private_dir(tmp_path / "a" / "vexo")
+    assert folder.is_dir() and (folder.stat().st_mode & 0o777) == 0o700
+
+
+def test_private_dir_tightens_a_folder_that_was_open_to_others(tmp_path):
+    folder = tmp_path / "vexo"
+    folder.mkdir(mode=0o755)
+    folder.chmod(0o755)
+    config.private_dir(folder)
+    assert (folder.stat().st_mode & 0o777) == 0o700

@@ -10,7 +10,7 @@ import sys
 import threading
 import time
 
-from vexo.config import DATA_DIR, settings
+from vexo.config import DATA_DIR, private_dir, settings
 from vexo.daemon import AgentError, is_question
 from vexo.log import log
 from vexo.providers.base import MAX_TURNS, step_text, system_prompt
@@ -47,7 +47,7 @@ class Claude:
     def start(self) -> None:
         if self.proc and self.proc.poll() is None:
             return
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        private_dir(DATA_DIR)
         try:
             self.proc = subprocess.Popen(
                 self.argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,

@@ -105,6 +105,10 @@ def run(record: bool = False) -> None:
 
     for problem in config.problems:
         log.warning(f"config: {problem}")
+    try:
+        config.private_dir(DATA_DIR)  # an older Vexo left it open to other users on the machine
+    except OSError as e:
+        log.warning(f"could not make {DATA_DIR} private: {e}")
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # systemd stop: still clean up the bar
     status.publish("starting")
     try:
