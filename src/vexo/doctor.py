@@ -183,7 +183,8 @@ def check_all() -> list[Check]:
     checks += [_tool("grim", "screenshots"), _tool("wtype", "typing text"),
                _tool("pw-record", "the microphone"), _tool("wpctl", "volume"),
                _tool("notify-send", "desktop popups", required=False),
-               _tool("brightnessctl", "the brightness commands", required=False)]
+               _tool("brightnessctl", "the brightness commands", required=False),
+               _tool("xdg-open", "opening websites by voice", required=False)]
     checks += _input() + _compositor() + _models() + _overlay() + _system() + _config()
     return checks
 

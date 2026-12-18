@@ -181,6 +181,14 @@ def test_brightness_tool_is_optional(monkeypatch):
     assert checks["brightnessctl"].status == doctor.WARN
 
 
+def test_xdg_open_is_optional(monkeypatch):
+    monkeypatch.setattr(doctor, "_which", lambda tool: None if tool == "xdg-open" else f"/usr/bin/{tool}")
+    monkeypatch.setattr(doctor, "_run", done("active"))
+    monkeypatch.setattr(doctor, "_provider", lambda: [])
+    checks = {c.name: c for c in doctor.check_all()}
+    assert checks["xdg-open"].status == doctor.WARN
+
+
 def test_ydotool_daemon_started_without_systemd_counts_as_running(monkeypatch):
     monkeypatch.setattr(doctor, "_which", lambda tool: None if tool == "systemctl" else "/usr/bin/" + tool)
     monkeypatch.setattr(doctor, "_ydotool_socket", lambda: True)
