@@ -137,3 +137,11 @@ def test_a_real_screenshot_comes_back_as_a_jpeg(session, monkeypatch, tmp_path):
     monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-1")
     picture = desktop.screenshot()
     assert picture[:2] == b"\xff\xd8" and len(picture) > 1000
+
+
+def test_the_doctor_reports_the_real_sway_and_its_version(session, monkeypatch):
+    from vexo import doctor
+
+    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
+    [check] = doctor._compositor()
+    assert check.status == doctor.OK and check.detail.startswith("sway, ") and check.detail[-1].isdigit()

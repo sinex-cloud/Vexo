@@ -149,7 +149,7 @@ def test_overlay_and_config_messages(monkeypatch):
 def test_doctor_reports_the_detected_compositor_and_its_version(monkeypatch):
     monkeypatch.setattr(doctor.compositor, "detect", lambda: "sway")
     monkeypatch.setattr(doctor, "_which", lambda tool: "/usr/bin/swaymsg")
-    monkeypatch.setattr(doctor, "_run", done('{"human_readable": "sway version 1.10"}'))
+    monkeypatch.setattr(doctor, "_run", done('{"human_readable": "1.10"}'))
     [check] = doctor._compositor()
     assert check.status == doctor.OK and "sway" in check.detail and "1.10" in check.detail
 
