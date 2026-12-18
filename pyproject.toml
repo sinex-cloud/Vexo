@@ -1,11 +1,11 @@
 [project]
 name = "vexo-assistant"
 version = "0.1.0"
-description = "Hands-free voice control for a Hyprland (Omarchy) desktop: fast local commands, an AI model for the rest"
+description = "Hands-free voice control for a Hyprland or Sway desktop (Omarchy included): fast local commands, an AI model for the rest"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-keywords = ["voice-assistant", "voice-control", "hyprland", "omarchy", "wayland", "claude", "whisper", "linux"]
+keywords = ["voice-assistant", "voice-control", "hyprland", "sway", "omarchy", "wayland", "claude", "whisper", "linux"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: No Input/Output (Daemon)",
@@ -25,6 +25,12 @@ dependencies = [
     "numpy",
     "sherpa-onnx>=1.12",
 ]
+
+[project.urls]
+Homepage = "https://github.com/sinex-cloud/Vexo"
+Repository = "https://github.com/sinex-cloud/Vexo"
+Issues = "https://github.com/sinex-cloud/Vexo/issues"
+Changelog = "https://github.com/sinex-cloud/Vexo/blob/main/CHANGELOG.md"
 
 [project.scripts]
 vexo = "vexo.cli:main"
