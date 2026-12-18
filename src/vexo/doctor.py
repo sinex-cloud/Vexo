@@ -67,7 +67,10 @@ def _ydotool_socket() -> bool:
     paths = [os.environ.get("YDOTOOL_SOCKET") or "", f"{runtime}/.ydotool_socket", "/tmp/.ydotool_socket"]
 
     def mine(path: str) -> bool:  # a socket someone else made in /tmp does not count
-        return bool(path) and os.path.exists(path) and stat.S_ISSOCK(os.stat(path).st_mode) and os.stat(path).st_uid == os.getuid()
+        if not path or not os.path.exists(path):
+            return False
+        info = os.stat(path)
+        return stat.S_ISSOCK(info.st_mode) and info.st_uid == os.getuid()
 
     return any(mine(p) for p in paths)
 
