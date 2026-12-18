@@ -118,3 +118,97 @@ def test_bigger_model_only_on_the_gpu(monkeypatch):
     assert speech.model_name("cuda") == "small.en" and speech.model_name("cpu") == "base.en"
     monkeypatch.setitem(speech.settings, "speech_model", "medium.en")
     assert speech.model_name("cpu") == "medium.en"
+
+
+class _Segment:
+    def __init__(self, text, no_speech_prob=0.0, avg_logprob=-0.2):
+        self.text, self.no_speech_prob, self.avg_logprob = text, no_speech_prob, avg_logprob
+
+
+def _fake_whisper(monkeypatch, fail_on=(), segments=()):
+    """A stand-in for faster_whisper. Records how each model was made; `fail_on` lists devices that cannot load."""
+    import sys
+    import types
+
+    made = []
+
+    class Model:
+        def __init__(self, name, device, compute_type):
+            if device in fail_on:
+                raise RuntimeError("Library libcublas.so.12 is not found")
+            made.append((name, device, compute_type))
+
+        def transcribe(self, audio, **options):
+            return list(segments), None
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", types.SimpleNamespace(WhisperModel=Model))
+    monkeypatch.setattr(speech, "_model", None)
+    monkeypatch.setattr(speech, "_preload_gpu_libraries", lambda: None)
+    return made
+
+
+def test_load_uses_the_gpu_when_it_works(monkeypatch):
+    made = _fake_whisper(monkeypatch)
+    monkeypatch.setattr(speech, "use_gpu", lambda: True)
+    speech.load()
+    assert made == [("small.en", "cuda", "float16")]
+
+
+def test_load_falls_back_to_the_cpu_when_the_gpu_cannot_start(monkeypatch):
+    made = _fake_whisper(monkeypatch, fail_on={"cuda"})
+    monkeypatch.setattr(speech, "use_gpu", lambda: True)
+    monkeypatch.setattr(speech, "on_battery", lambda: False)
+    speech.load()
+    assert made == [("base.en", "cpu", "int8")]
+
+
+def test_load_on_battery_keeps_the_better_model_on_the_cpu(monkeypatch):
+    made = _fake_whisper(monkeypatch)
+    monkeypatch.setattr(speech, "use_gpu", lambda: False)
+    monkeypatch.setattr(speech, "on_battery", lambda: True)
+    monkeypatch.setitem(speech.settings, "speech_device", "auto")
+    speech.load()
+    assert made == [("small.en", "cpu", "int8")]
+
+
+def test_load_loads_the_model_once(monkeypatch):
+    made = _fake_whisper(monkeypatch)
+    monkeypatch.setattr(speech, "use_gpu", lambda: False)
+    monkeypatch.setattr(speech, "on_battery", lambda: False)
+    assert speech.load() is speech.load() and len(made) == 1
+
+
+def test_wanted_model_matches_what_load_will_ask_for(monkeypatch):
+    monkeypatch.setitem(speech.settings, "speech_device", "auto")
+    monkeypatch.setattr(speech, "use_gpu", lambda: False)
+    monkeypatch.setattr(speech, "on_battery", lambda: True)
+    assert speech.wanted_model() == "small.en"
+    monkeypatch.setattr(speech, "on_battery", lambda: False)
+    assert speech.wanted_model() == "base.en"
+    monkeypatch.setattr(speech, "use_gpu", lambda: True)
+    assert speech.wanted_model() == "small.en"
+
+
+def test_transcribe_joins_segments_and_drops_what_whisper_doubts(monkeypatch):
+    _fake_whisper(monkeypatch, segments=[_Segment("open the browser"), _Segment("thank you", 0.9, -1.2), _Segment("now")])
+    monkeypatch.setattr(speech, "use_gpu", lambda: False)
+    monkeypatch.setattr(speech, "on_battery", lambda: False)
+    assert speech.transcribe(np.zeros(16000, np.int16)) == "open the browser now"
+
+
+def test_transcribe_of_pure_noise_is_empty(monkeypatch):
+    _fake_whisper(monkeypatch, segments=[_Segment("Thank you.")])
+    monkeypatch.setattr(speech, "use_gpu", lambda: False)
+    monkeypatch.setattr(speech, "on_battery", lambda: False)
+    assert speech.transcribe(np.zeros(16000, np.int16)) == ""
+
+
+def test_a_library_that_will_not_load_is_skipped_quietly(monkeypatch, tmp_path):
+    import types
+
+    lib = tmp_path / "cublas" / "lib"
+    lib.mkdir(parents=True)
+    (lib / "libcublas.so.12").write_text("not a library")
+    spec = types.SimpleNamespace(submodule_search_locations=[str(tmp_path)])
+    monkeypatch.setattr(speech.importlib.util, "find_spec", lambda name: spec)
+    speech._preload_gpu_libraries()  # must not raise
