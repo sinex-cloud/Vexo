@@ -184,3 +184,35 @@ def test_natural_ways_to_call_it_wake_it(said, command):
 @pytest.mark.parametrize("said", ["Okay, open the browser", "Hello there", "alexa, open the browser", "okay"])
 def test_other_words_do_not_wake_it(said):
     assert strip_wake(said) is None
+
+
+def test_enrollment_includes_quiet_and_short_samples(tmp_path, monkeypatch):
+    """In a real test the quiet "Hey Vexo" scored 0.33 to 0.53 against a print made only from normal speech:
+    6 of 16 were missed. Adding quiet samples lifted held-out quiet scores to 0.52 and above."""
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    said, heard = [], []
+
+    def record(sentence):
+        heard.append(sentence)
+        return np.full(16000, len(heard), np.int16)  # a different "voice" for every sample
+
+    monkeypatch.setattr(wake, "embed", lambda pcm: np.array([float(pcm[0]), 1.0]))
+    wake.enroll(record=record, say=said.append)
+    text = "\n".join(said)
+    assert "quietly" in text and "Yes." in heard and "No." in heard
+    assert sum("Hey Vexo" in s for s in heard) >= 8
+    saved = np.load(wake.VOICE_FILE)
+    assert saved.shape == (2,) and saved[0] > 0  # the mean of unit vectors
+
+
+def test_enrollment_stops_when_nothing_is_heard(tmp_path, monkeypatch):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    monkeypatch.setattr(wake, "embed", lambda pcm: np.array([1.0, 0.0]))
+    with pytest.raises(SystemExit, match="Heard nothing"):
+        wake.enroll(record=lambda sentence: None, say=lambda *_: None)
+    assert not wake.VOICE_FILE.exists()
+
+
+def test_and_vexo_wakes_it():
+    assert strip_wake("and Vexo, scroll down") == "scroll down"
+    assert strip_wake("and then open the browser") is None

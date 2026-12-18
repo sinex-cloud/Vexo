@@ -16,7 +16,7 @@ VOICE_FILE = DATA_DIR / "voice.npy"
 MODEL_FILE = DATA_DIR / "speaker.onnx"
 MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
              "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx")
-_LEADS = {"hey", "hay", "hei", "hi", "hello", "okay", "ok", "yo"}
+_LEADS = {"hey", "hay", "hei", "hi", "hello", "okay", "ok", "yo", "and"}  # "and": Whisper hears a quiet "hey" so
 _extractor = None
 
 
@@ -110,25 +110,47 @@ def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
     return ok
 
 
-def enroll() -> None:
+ENROLL_NORMAL = [
+    "Hey Vexo, close this.", "Hey Vexo, open the browser.", "Hey Vexo, scroll down.",
+    "Hey Vexo, workspace three.", "Hey Vexo, what is on my screen?",
+    "Hey Vexo, reply that I will be there soon.",
+    "Scroll down.", "Go back.", "Open a new tab.", "Close this tab.",  # no wake phrase, short
+    "Yes.", "No.", "Stop.",  # one word gives the voice model little to work on, so these get their own samples
+]
+ENROLL_QUIET = [  # a voice print made only from normal speech missed 6 of 16 quiet "Hey Vexo" in a real test
+    "Hey Vexo.", "Hey Vexo.", "Hey Vexo, scroll down.", "Hey Vexo, open the browser.", "Vexo.", "Yes.", "No.",
+]
+
+
+def _from_the_microphone():
+    """A function that records one sentence from the microphone."""
     from vexo import audio
 
-    sentences = [
-        "Hey Vexo, close this.", "Hey Vexo, open the browser.", "Hey Vexo, scroll down.",
-        "Hey Vexo, workspace three.", "Hey Vexo, what is on my screen?",
-        "Hey Vexo, reply that I will be there soon.",
-        "Scroll down.", "Go back.", "Open a new tab.", "Close this tab.",  # no wake phrase, short
-    ]
-    embed(np.zeros(16000, np.int16))  # load the model before recording starts
     is_speech = audio.speech_detector()
-    prints = []
-    for n, sentence in enumerate(sentences, 1):
-        print(f"{n}/{len(sentences)} say: {sentence}", flush=True)
+
+    def record(sentence: str):
         mic = audio.frames()
-        pcm = audio.record_utterance(mic, is_speech, wait=20, silence=0.8)
-        mic.close()
+        try:
+            return audio.record_utterance(mic, is_speech, wait=20, silence=0.8)
+        finally:
+            mic.close()
+
+    return record
+
+
+def enroll(record=None, say=print) -> None:
+    """Saves your voice print: the mean of your voice in normal speech, short answers and quiet speech."""
+    embed(np.zeros(16000, np.int16))  # load the model before recording starts
+    record = record or _from_the_microphone()
+    prompts = [(s, "") for s in ENROLL_NORMAL] + [(s, "quietly") for s in ENROLL_QUIET]
+    prints = []
+    for n, (sentence, how) in enumerate(prompts, 1):
+        if how and not any(h for _, h in prompts[:n - 1]):
+            say("Now the same kind of thing quietly, as you would late at night or from further away.")
+        say(f"{n}/{len(prompts)} say{' ' + how if how else ''}: {sentence}")
+        pcm = record(sentence)
         if pcm is None:
             sys.exit("Heard nothing. Check the microphone and run 'vexo enroll' again.")
         prints.append(_unit(embed(pcm)))
     np.save(VOICE_FILE, np.mean(prints, axis=0))
-    print("Voice saved. No audio was kept.")
+    say("Voice saved. No audio was kept.")

@@ -7,6 +7,8 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Short replies (3 words or fewer, such as "yes") get a softer voice check (`short_threshold`), because one word gives the voice model little to work on.
 - `vexo run --debug` also shows speech that was ignored for lack of the wake phrase.
 - Waking also works with "Okay Vexo", "OK Vexo", "Hello Vexo" and "Yo Vexo", and when Whisper hears the name as "alexo" (both found in real recordings).
+- `vexo enroll` now records short answers ("yes", "no", "stop") and quiet speech too. In a real test a print made only from normal speech missed 6 of 16 quiet "Hey Vexo"; with quiet samples added, the held-out quiet scores rose from a median of 0.42 to 0.57 (leave-one-out on that one session, so optimistic).
+- Waking also works when Whisper hears a quiet "Hey Vexo" as "and Vexo".
 - Models are downloaded only after you agree (`vexo setup`, `vexo download-models`); the service never downloads.
 - `vexo install-overlay`: one command to install the V overlay; the plugin now ships inside the package.
 - `vexo setup`: a guided first run (check, microphone, voice, AI choice, start at login).
