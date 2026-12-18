@@ -27,6 +27,7 @@ _DEFAULTS = {
     "speech_device": "auto",  # auto: the GPU only when plugged in; or "cuda" or "cpu"
     "speaker_threshold": 0.4,  # voice check when waking: higher is stricter
     "follow_up_threshold": 0.3,  # voice check once awake; your voice already opened the window
+    "short_threshold": 0.2,  # voice check for a short follow-up or answer (3 words or fewer): one word embeds poorly
     "show_heard": False,  # a popup with what it heard, for every command (the overlay shows its state)
     "popups": False,  # also send replies as desktop popups; the overlay shows them already
     "provider": "claude",  # the AI: "claude" (your Claude plan), or openai, openrouter, gemini, ollama (an API; see the README)
@@ -39,7 +40,7 @@ _DEFAULTS = {
 }
 _CHOICES = {"speech_device": ("auto", "cuda", "cpu"), "provider": ("claude", "openai", "openrouter", "gemini", "ollama")}
 _SECONDS = ("window", "ask_window", "silence", "continue_wait", "hold")  # must be zero or more
-_SCORES = ("speaker_threshold", "follow_up_threshold")  # voice match scores run from -1 to 1
+_SCORES = ("speaker_threshold", "follow_up_threshold", "short_threshold")  # voice match scores run from -1 to 1
 
 
 def _type_ok(default, value) -> bool:

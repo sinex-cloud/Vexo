@@ -12,24 +12,15 @@ def _asking(reply="Send it?"):
     return r, jobs
 
 
-def test_answers_to_a_question_get_the_strict_voice_check():
+def test_answers_to_a_question_get_the_follow_up_voice_check():
+    """Your voice opened the window and the code lock still needs your yes for risky actions, so a short
+    answer is judged like any follow-up (a strict check rejected half of the real yes answers)."""
     asked = []
     r = DaemonRig("Send it?")
     owner = lambda follow_up=False: asked.append(follow_up) or True
     r.daemon.hear("Hey Vexo, reply to Sam", owner)
     r.now = 2
     r.daemon.hear("yes", owner)
-    assert asked == [False, False]
-
-
-def test_only_a_yes_needs_the_strict_voice_check_a_no_does_not():
-    """A yes unlocks irreversible actions; "no" or "the second one" unlocks nothing, so it gets the lenient check."""
-    asked = []
-    r = DaemonRig("Send it?")
-    owner = lambda follow_up=False: asked.append(follow_up) or True
-    r.daemon.hear("Hey Vexo, reply to Sam", owner)
-    r.now = 2
-    r.daemon.hear("no, don't", owner)
     assert asked == [False, True]
 
 

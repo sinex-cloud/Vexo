@@ -266,6 +266,7 @@ continue_wait = 4.0      # wait for the rest of a sentence that stops mid-way
 hold = 1.0               # wait for more after a sentence for the AI (0 = send at once)
 speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
 follow_up_threshold = 0.3  # voice check while awake
+short_threshold = 0.2    # voice check for a reply of 3 words or fewer ("yes", "no"): one word embeds poorly
 popups = false           # also send replies as desktop popups (the V already shows them)
 show_heard = false       # a popup with what it heard after every command
 provider = "claude"      # or openrouter, gemini, ollama, openai: see "Choose your AI"

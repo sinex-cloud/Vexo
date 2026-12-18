@@ -87,12 +87,21 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / np.linalg.norm(v)
 
 
+SHORT_WORDS = 3  # a reply this short is judged by short_threshold
+
+
 def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
     """True when no voice has been enrolled. A follow-up is a sentence spoken while awake."""
     if not VOICE_FILE.exists():
         return True
     score = float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
-    ok = score >= settings["follow_up_threshold" if follow_up else "speaker_threshold"]
+    if not follow_up:
+        threshold = settings["speaker_threshold"]
+    else:  # a word or two gives the voice model little to work on, so a short reply is judged more gently
+        threshold = settings["follow_up_threshold"]
+        if 0 < len(heard.split()) <= SHORT_WORDS:
+            threshold = min(threshold, settings["short_threshold"])
+    ok = score >= threshold
     shown = "" if ok else (f" (ignored) {heard!r}" if log_debug() else " (ignored)")
     loudness = np.abs(pcm.astype(np.int32))
     peak = max(int(loudness.max()), 1)

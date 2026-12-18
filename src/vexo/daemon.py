@@ -102,9 +102,7 @@ class Daemon:
         self._ended_at = ended_at
         spoken_at = self.clock() if spoken_at is None else spoken_at
         command = strip_wake(text)
-        # once awake his voice already opened the window; only a yes to a question gets the strict check,
-        # because only a yes unlocks something (a "no" or "the second one" cannot)
-        follow_up = spoken_at <= self.open_until and not (self.pending and safety.is_yes(text if command is None else command))
+        follow_up = spoken_at <= self.open_until  # once awake, your voice already opened the window
         if self.busy:  # "stop" always; otherwise only fast commands, with the phrase
             action = fastlane.match(text if command is None else command)
             if action and action.name == "stop":

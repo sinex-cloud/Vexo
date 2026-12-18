@@ -17,6 +17,30 @@ def test_follow_ups_use_the_softer_voice_check(tmp_path, monkeypatch):
     assert not wake.is_owner(pcm) and wake.is_owner(pcm, follow_up=True)
 
 
+def _scored(tmp_path, monkeypatch, score):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
+    monkeypatch.setitem(wake.settings, "speaker_threshold", 0.4)
+    monkeypatch.setitem(wake.settings, "follow_up_threshold", 0.3)
+    monkeypatch.setitem(wake.settings, "short_threshold", 0.2)
+    monkeypatch.setattr(wake, "embed", lambda _: np.array([score, np.sqrt(1 - score**2)]))
+    return np.zeros(16000, np.int16)
+
+
+def test_a_short_follow_up_gets_the_softest_voice_check(tmp_path, monkeypatch):
+    """One word gives the voice model little to work on: your own "yes" scored 0.28 and 0.30 in a real test."""
+    pcm = _scored(tmp_path, monkeypatch, 0.25)
+    assert wake.is_owner(pcm, follow_up=True, heard="Yes!")
+    assert wake.is_owner(pcm, follow_up=True, heard="no don't do")  # three words still count as short
+    assert not wake.is_owner(pcm, follow_up=True, heard="open the browser and go to the docs")
+
+
+def test_waking_never_gets_the_short_allowance(tmp_path, monkeypatch):
+    pcm = _scored(tmp_path, monkeypatch, 0.25)
+    assert not wake.is_owner(pcm, heard="Hey Vexo")
+    assert not wake.is_owner(pcm, heard="yes")
+
+
 def test_ignored_speech_is_shown_so_the_threshold_can_be_judged(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
     np.save(wake.VOICE_FILE, np.array([1.0, 0.0]))
