@@ -12,6 +12,7 @@ Tests use fakes (fake Claude, fake desktop), so they need no microphone, GPU or 
 `tests/test_<module>.py` tests `src/vexo/<module>.py`; shared fakes are in `tests/helpers.py`.
 Read `docs/architecture.md` first: it says what each module does.
 Check style with `uv run ruff check src tests bench`.
+Want to add GNOME, KDE, niri or X11? Read `docs/adding-a-compositor.md`.
 
 ## Rules
 - One change per pull request, with a test that fails without it.
