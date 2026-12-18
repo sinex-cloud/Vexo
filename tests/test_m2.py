@@ -192,25 +192,25 @@ def test_the_pinned_checksum_matches_the_model_in_use():
 # ---- microphone reconnect -----------------------------------------------------
 
 def test_lost_microphone_is_reopened_a_few_times_then_gives_up(monkeypatch, capsys):
-    from vexo import __main__ as cli
+    from vexo import runner
 
     slept = []
-    monkeypatch.setattr(cli.time, "sleep", slept.append)
+    monkeypatch.setattr(runner.time, "sleep", slept.append)
     monkeypatch.setattr(audio, "frames", lambda: iter([np.zeros(1280, np.int16)]))
 
     class Quiet:
         def mode(self):
             return "sleeping"
 
-    assert list(cli.reopen_mic(1, Quiet()))  # a working new stream
-    assert slept == [cli.MIC_RETRY_WAIT]
+    assert list(runner.reopen_mic(1, Quiet()))  # a working new stream
+    assert slept == [runner.MIC_RETRY_WAIT]
     assert "reopening (1/3)" in capsys.readouterr().err
     with pytest.raises(SystemExit, match="could not be reopened"):
-        cli.reopen_mic(cli.MIC_RETRIES + 1, Quiet())
+        runner.reopen_mic(runner.MIC_RETRIES + 1, Quiet())
 
 
 def test_cli_doctor_and_config_commands_run(monkeypatch, capsys):
-    from vexo import __main__ as cli
+    from vexo import cli
 
     monkeypatch.setattr(doctor, "check_all", lambda: [doctor.Check("x", doctor.OK, "fine")])
     with pytest.raises(SystemExit) as e:
@@ -222,11 +222,11 @@ def test_cli_doctor_and_config_commands_run(monkeypatch, capsys):
 
 
 def test_run_prints_a_missing_tool_as_one_line_not_a_traceback(monkeypatch):
-    from vexo import __main__ as cli
+    from vexo import cli, runner
 
     def boom(record):
         raise errors.ToolMissing("grim")
-    monkeypatch.setattr(cli, "run", boom)
+    monkeypatch.setattr(runner, "run", boom)
     with pytest.raises(SystemExit) as e:
         cli.main(["run"])
     assert "grim is not installed" in str(e.value)
@@ -235,15 +235,15 @@ def test_run_prints_a_missing_tool_as_one_line_not_a_traceback(monkeypatch):
 # ---- M3: popups without the overlay, and the login service ----------------------------
 
 def test_without_the_overlay_replies_are_popups(tmp_path, monkeypatch):
-    from vexo import __main__ as app
-    from vexo import status
+    from vexo import runner, status
+    from vexo.config import settings
 
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     popups = []
-    monkeypatch.setattr(app.desktop, "notify", popups.append)
-    monkeypatch.setitem(app.settings, "popups", False)
+    monkeypatch.setattr(runner.desktop, "notify", popups.append)
+    monkeypatch.setitem(settings, "popups", False)
     monkeypatch.setattr(status, "overlay_installed", lambda: False)
-    app.announce("Done")
+    runner.announce("Done")
     assert popups == ["Done"]
     status.clear()
 

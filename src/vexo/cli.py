@@ -1,0 +1,139 @@
+"""The `vexo` command: argument parsing and the short one-shot commands.
+
+The always-on listening loop is in runner.py."""
+
+import argparse
+import os
+import signal
+import subprocess
+import sys
+import time
+
+from vexo import fastlane
+from vexo.config import settings
+
+
+def cmd_say(text: str) -> None:
+    action = fastlane.match(text)
+    if action is None or action.name in ("stop", "mute", "unmute") or not fastlane.execute(action):
+        print(f"not a fast command: {text!r}")
+    else:
+        print(f"done: {action.name} {action.arg}".rstrip())
+
+def cmd_listen_once() -> None:
+    from vexo import audio, speech
+
+    speech.load()
+    is_speech = audio.speech_detector()
+    print("Speak now.", flush=True)
+    mic = audio.frames()
+    pcm = audio.record_utterance(mic, is_speech, silence=settings["silence"])
+    mic.close()
+    if pcm is None:
+        print("Heard nothing.")
+        return
+    start = time.monotonic()
+    text = speech.transcribe(pcm)
+    print(f"heard {text!r} ({time.monotonic() - start:.2f}s to transcribe)")
+    if text:
+        cmd_say(text)
+
+def cmd_mic() -> None:
+    """Say something for 5 seconds; it reports whether the level is right."""
+    import numpy as np
+
+    from vexo import audio
+
+    print("Say 'Hey Vexo, open the browser' a few times in your normal voice (5 seconds)...", flush=True)
+    mic = audio.frames()
+    pcm = np.concatenate([next(mic) for _ in range(int(5 * audio.RATE / audio.FRAME))])
+    mic.close()
+    print(audio.mic_verdict(pcm))
+
+def cmd_config() -> None:
+    """Every setting in use, marking the ones you changed, and any mistakes found in the file."""
+    from vexo import config
+
+    defaults = config._DEFAULTS
+    for key, value in settings.items():
+        print(f"{key} = {value!r}" + ("" if value == defaults[key] else "   (changed)"))
+    print(f"\nfile: {config.CONFIG_FILE}" + ("" if config.CONFIG_FILE.exists() else " (not created yet)"))
+    for problem in config.problems:
+        print(f"warning: {problem}")
+
+def cmd_stop() -> None:
+    """What the stop shortcut runs: tells the running Vexo to stop and sleep."""
+    from vexo import status
+
+    try:
+        os.kill(int(status.pid_file().read_text()), signal.SIGUSR1)
+    except (OSError, ValueError):
+        sys.exit("vexo: not running")
+
+def _version() -> str:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("vexo-assistant")
+    except PackageNotFoundError:
+        return "unknown"
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="vexo")
+    p.add_argument("--version", action="version", version=f"vexo {_version()}")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("say", help="run one fast command from text").add_argument("text", nargs="+")
+    sub.add_parser("once", help="listen for one sentence and run it")
+    sub.add_parser("enroll", help="record your voice for the voice check")
+    sub.add_parser("stop", help="tell the running Vexo to stop and sleep (bind it to a key)")
+    sub.add_parser("mic", help="check the microphone level for 5 seconds")
+    doc = sub.add_parser("doctor", help="check that everything Vexo needs is installed and working")
+    doc.add_argument("--json", action="store_true", help="print the results as JSON")
+    install = sub.add_parser("install-service", help="start Vexo at every login (a systemd user service)")
+    install.add_argument("--now", action="store_true", help="also enable and start it right away")
+    install.add_argument("--force", action="store_true", help="replace a service file Vexo did not write")
+    sub.add_parser("uninstall-service", help="stop Vexo and remove the login service")
+    sub.add_parser("config", help="show the settings in use and any mistakes in your config file")
+    runner = sub.add_parser("run", help="listen all the time (what the service runs)")
+    runner.add_argument("--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
+    runner.add_argument("--debug", action="store_true", help="also log what you said and extra detail")
+    args = p.parse_args(argv)
+    if args.cmd == "doctor":
+        from vexo import doctor
+
+        sys.exit(doctor.report(doctor.check_all(), args.json))
+    elif args.cmd == "config":
+        cmd_config()
+    elif args.cmd in ("install-service", "uninstall-service"):
+        from vexo import service
+
+        try:
+            print(service.install(args.now, args.force) if args.cmd == "install-service" else service.uninstall())
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            sys.exit(f"vexo: {e}")
+    elif args.cmd == "say":
+        cmd_say(" ".join(args.text))
+    elif args.cmd == "once":
+        cmd_listen_once()
+    elif args.cmd == "stop":
+        cmd_stop()
+    elif args.cmd == "mic":
+        cmd_mic()
+    elif args.cmd == "enroll":
+        from vexo import wake
+
+        wake.enroll()
+    else:
+        from vexo import log, runner
+
+        log.set_debug(args.debug)
+        try:
+            runner.run(args.record)
+        except KeyboardInterrupt:
+            print()  # Ctrl+C is how you quit
+        except FileNotFoundError as e:  # a missing tool: say which, not a traceback
+            sys.exit(f"vexo: {e}")
+
+
+if __name__ == "__main__":
+    main()

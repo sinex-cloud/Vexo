@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 from test_daemon import Rig
 
-from vexo import __main__ as app
-from vexo import audio, desktop, fastlane, speech, tools, wake
+from vexo import audio, cli, desktop, fastlane, runner, speech, tools, wake
+from vexo.config import settings
 
 # --- Whisper invents text from noise -------------------------------------------------
 
@@ -59,25 +59,25 @@ def _listen(monkeypatch, parts):
 
 def test_a_cut_sentence_is_joined_with_what_follows(monkeypatch):
     waits = _listen(monkeypatch, [(100, "Search for"), (50, "Search for kandle charts")])
-    pcm, text, *_ = app.sentence(iter(()), None)
+    pcm, text, *_ = runner.sentence(iter(()), None)
     assert text == "Search for kandle charts" and len(pcm) == 150
-    assert waits == [float("inf"), app.settings["continue_wait"]]  # waits for more only after an unfinished sentence
+    assert waits == [float("inf"), settings["continue_wait"]]  # waits for more only after an unfinished sentence
 
 
 def test_an_unfinished_sentence_is_used_if_nothing_follows(monkeypatch):
     _listen(monkeypatch, [(100, "Search for")])
-    assert app.sentence(iter(()), None)[1] == "Search for"
+    assert runner.sentence(iter(()), None)[1] == "Search for"
 
 
 def test_a_finished_sentence_does_not_wait(monkeypatch):
     waits = _listen(monkeypatch, [(100, "Scroll down")])
-    assert app.sentence(iter(()), None)[1] == "Scroll down" and waits == [float("inf")]
+    assert runner.sentence(iter(()), None)[1] == "Scroll down" and waits == [float("inf")]
 
 
 def test_joining_stops_after_a_few_pieces(monkeypatch):
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "and")
     monkeypatch.setattr(audio, "record_utterance", lambda *a, **k: np.zeros(10, np.int16))
-    pcm, *_ = app.sentence(iter(()), None)
+    pcm, *_ = runner.sentence(iter(()), None)
     assert len(pcm) == 60  # first piece plus five more
 
 
@@ -177,7 +177,7 @@ def test_action_tools_return_the_screen(call, monkeypatch):
 
 def test_spoken_at_is_when_the_first_piece_was_heard(monkeypatch):
     now = [100.0]
-    monkeypatch.setattr(app, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(runner, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
     pieces = iter([np.zeros(16000, np.int16), np.zeros(16000, np.int16)])
 
     def record(*a, **k):
@@ -187,13 +187,13 @@ def test_spoken_at_is_when_the_first_piece_was_heard(monkeypatch):
 
     monkeypatch.setattr(audio, "record_utterance", record)
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "search for" if len(pcm) == 16000 else "search for cats")
-    _, text, spoken_at, _ = app.sentence(iter(()), None)
+    _, text, spoken_at, _ = runner.sentence(iter(()), None)
     assert text == "search for cats" and spoken_at == 104.0  # 1 s of speech ending when the first piece was recorded, not later
 
 
 def test_background_speech_is_not_held_back_to_wait_for_more(monkeypatch):
     waits = _listen(monkeypatch, [(100, "and then the")])
-    assert app.sentence(iter(()), None, wait_for_more=lambda text: 0)[1] == "and then the"
+    assert runner.sentence(iter(()), None, wait_for_more=lambda text: 0)[1] == "and then the"
     assert waits == [float("inf")]
 
 
@@ -267,7 +267,7 @@ def test_recordings_do_not_overwrite_each_other(tmp_path):
 
 def test_run_records_only_when_asked(monkeypatch):
     seen = []
-    monkeypatch.setattr(app, "run", lambda record=False: seen.append(record))
-    app.main(["run"])
-    app.main(["run", "--record"])
+    monkeypatch.setattr(runner, "run", lambda record=False: seen.append(record))
+    cli.main(["run"])
+    cli.main(["run", "--record"])
     assert seen == [False, True]

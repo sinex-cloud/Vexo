@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from test_daemon import Rig
 
-from vexo import __main__ as app
-from vexo import audio, desktop, fastlane, speech, wake
+from vexo import audio, desktop, fastlane, runner, speech, wake
 from vexo.apps import App
+from vexo.config import settings
 
 # --- "Vexo" alone wakes it too -------------------------------------------------------
 
@@ -43,14 +43,14 @@ def test_saying_just_vexo_wakes_it():
 # --- waiting for the rest of a long sentence -----------------------------------------
 
 def test_patience():
-    hold, cont = app.settings["hold"], app.settings["continue_wait"]
-    assert app.patience("close this", awake=False) == 0  # not for Vexo
-    assert app.patience("Hey Vexo.", awake=False) == 0  # only the wake word
-    assert app.patience("Hey Vexo, scroll down", awake=False) == 0  # a complete fast command
-    assert app.patience("Hey Vexo, find a video of the", awake=False) == cont
-    assert app.patience("Hey Vexo, find the video", awake=False) == hold  # Claude will get it: wait a moment
-    assert app.patience("There is a short", awake=True) == hold
-    assert app.patience("scroll down", awake=True) == 0
+    hold, cont = settings["hold"], settings["continue_wait"]
+    assert runner.patience("close this", awake=False) == 0  # not for Vexo
+    assert runner.patience("Hey Vexo.", awake=False) == 0  # only the wake word
+    assert runner.patience("Hey Vexo, scroll down", awake=False) == 0  # a complete fast command
+    assert runner.patience("Hey Vexo, find a video of the", awake=False) == cont
+    assert runner.patience("Hey Vexo, find the video", awake=False) == hold  # Claude will get it: wait a moment
+    assert runner.patience("There is a short", awake=True) == hold
+    assert runner.patience("scroll down", awake=True) == 0
 
 
 def test_a_complete_sentence_for_claude_waits_a_moment_for_more(monkeypatch):
@@ -58,7 +58,7 @@ def test_a_complete_sentence_for_claude_waits_a_moment_for_more(monkeypatch):
     waits = []
     monkeypatch.setattr(audio, "record_utterance", lambda *a, wait=0, **k: waits.append(wait) or next(pieces))
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "find the video" if len(pcm) == 100 else "find the video of Sam")
-    _, text, *_ = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
+    _, text, *_ = runner.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
     assert text == "find the video of Sam" and waits == [float("inf"), 1.0, 1.0]
 
 
@@ -68,7 +68,7 @@ def test_it_says_when_it_goes_to_sleep():
     r = Rig()
     r.hear("Hey Vexo, close this")
     timer = r.timers[-1]
-    assert timer.seconds == app.settings["window"] and not any(n.startswith("Sleeping") for n in r.log)
+    assert timer.seconds == settings["window"] and not any(n.startswith("Sleeping") for n in r.log)
     r.now = timer.seconds + 1
     timer.action()
     assert r.log[-1].startswith("Sleeping")
@@ -96,7 +96,7 @@ def test_stop_cancels_the_sleep_message():
 
 
 def test_awake_for_longer_by_default():
-    assert app.settings["window"] >= 20
+    assert settings["window"] >= 20
 
 
 # --- closing an app by name without Claude -------------------------------------------
@@ -224,7 +224,7 @@ def test_clipping_is_called_out_in_the_log(tmp_path, monkeypatch, capsys):
 
 def test_the_end_of_speech_is_taken_before_the_wait_for_more(monkeypatch):
     now = [10.0]
-    monkeypatch.setattr(app, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(runner, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
     pieces = iter([np.zeros(16000, np.int16), None])
 
     def record(*a, wait=0, **k):
@@ -234,7 +234,7 @@ def test_the_end_of_speech_is_taken_before_the_wait_for_more(monkeypatch):
 
     monkeypatch.setattr(audio, "record_utterance", record)
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "find the video")
-    heard = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
+    heard = runner.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
     assert heard.ended_at == 10.0 and now[0] == 11.0
 
 
@@ -255,7 +255,7 @@ def test_claude_reply_logs_time_since_you_stopped(capsys):
 
 def test_end_of_speech_moves_when_you_go_on(monkeypatch):
     now = [10.0]
-    monkeypatch.setattr(app, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
+    monkeypatch.setattr(runner, "time", types.SimpleNamespace(monotonic=lambda: now[0]))
     pieces = iter([np.zeros(16000, np.int16), np.zeros(16000, np.int16), None])
 
     def record(*a, **k):
@@ -265,7 +265,7 @@ def test_end_of_speech_moves_when_you_go_on(monkeypatch):
 
     monkeypatch.setattr(audio, "record_utterance", record)
     monkeypatch.setattr(speech, "transcribe", lambda pcm: "find the video")
-    heard = app.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
+    heard = runner.sentence(iter(()), None, wait_for_more=lambda t: 1.0)
     assert heard.ended_at == 15.0  # right after the second piece, not the first or the waiting at the end
 
 
@@ -362,7 +362,7 @@ def test_the_accurate_model_also_runs_on_the_cpu_when_that_is_a_choice(monkeypat
     (np.full(16000, 800, np.int16), "too quiet"),  # -32 dB
 ])
 def test_mic_verdict(samples, verdict):
-    assert app.mic_verdict(samples).startswith(verdict)
+    assert audio.mic_verdict(samples).startswith(verdict)
 
 
 def test_again_and_now_at_the_end_are_ignored():
@@ -387,7 +387,7 @@ def test_replies_and_errors_are_popups():
 
 
 def test_heard_text_can_be_a_popup_when_asked_for(monkeypatch):
-    monkeypatch.setitem(app.settings, "show_heard", True)
+    monkeypatch.setitem(settings, "show_heard", True)
     r = Rig()
     r.hear("Hey Vexo, close this")
     assert r.notes == ["close this"]

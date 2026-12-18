@@ -101,3 +101,15 @@ def save(pcm: np.ndarray, heard: str, folder: Path) -> None:
         w.setframerate(RATE)
         w.writeframes(pcm.astype(np.int16).tobytes())
     Path(f"{stem}.txt").write_text(heard + "\n")
+
+
+def mic_verdict(pcm) -> str:
+    """Is the microphone level right for speech? Aim for peaks between about -12 and -3 dB."""
+    loud = np.abs(pcm.astype(np.int32))
+    peak = 20 * np.log10(max(int(loud.max()), 1) / 32768)
+    clipped = (loud >= 32700).mean() * 100
+    if clipped > 0.5 or peak > -3:
+        return f"too loud (peak {peak:.0f} dB, {clipped:.1f}% clipped): lower the volume"
+    if peak < -18:
+        return f"too quiet (peak {peak:.0f} dB): raise the volume"
+    return f"good (peak {peak:.0f} dB)"

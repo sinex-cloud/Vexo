@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.scripts]
-vexo = "vexo.__main__:main"
+vexo = "vexo.cli:main"
 
 [project.optional-dependencies]
 gpu = [

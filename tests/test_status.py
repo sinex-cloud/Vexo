@@ -123,24 +123,25 @@ def test_loudness_maps_to_zero_to_one():
 
 
 def test_replies_show_on_the_overlay_not_as_a_popup(tmp_path, monkeypatch):
-    from vexo import __main__ as app
+    from vexo import runner
     from vexo.config import settings
 
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     popups = []
-    monkeypatch.setattr(app.desktop, "notify", popups.append)
+    monkeypatch.setattr(runner.desktop, "notify", popups.append)
     monkeypatch.setattr(status, "overlay_installed", lambda: True)
     monkeypatch.setitem(settings, "popups", False)
-    app.announce("Send it?")
+    runner.announce("Send it?")
     assert popups == [] and _read(tmp_path)["text"] == "Send it?"
     monkeypatch.setitem(settings, "popups", True)
-    app.announce("Done")
+    runner.announce("Done")
     assert popups == ["Done"]
     status.clear()
 
 
 def test_reading_time_grows_with_the_text_and_a_question_waits_for_the_answer():
-    from vexo import __main__ as app
+    from vexo import runner
+    from vexo.config import settings
 
-    assert app.reading_time("Done") < app.reading_time("one two three four five six seven eight nine ten") <= 12
-    assert app.reading_time("Send it?") == app.settings["ask_window"]
+    assert runner.reading_time("Done") < runner.reading_time("one two three four five six seven eight nine ten") <= 12
+    assert runner.reading_time("Send it?") == settings["ask_window"]

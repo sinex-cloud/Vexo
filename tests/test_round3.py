@@ -8,8 +8,7 @@ from pathlib import Path
 
 from test_daemon import Rig
 
-from vexo import __main__ as app
-from vexo import agent, status
+from vexo import agent, cli, status
 from vexo.agent import Claude, step_text
 
 FAKE = [sys.executable, str(Path(__file__).with_name("fake_claude.py"))]
@@ -66,7 +65,7 @@ def test_vexo_stop_signals_the_running_process(tmp_path, monkeypatch):
     status.pid_file().write_text(str(os.getpid()))
     got = []
     signal.signal(signal.SIGUSR1, lambda *_: got.append(1))
-    app.stop_running()
+    cli.cmd_stop()
     assert got == [1]
 
 
@@ -75,12 +74,12 @@ def test_vexo_stop_says_so_when_it_is_not_running(tmp_path, monkeypatch):
 
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     with pytest.raises(SystemExit):
-        app.stop_running()
+        cli.cmd_stop()
 
 
 def test_version_flag_prints_the_package_version(capsys):
     import pytest
 
     with pytest.raises(SystemExit) as e:
-        app.main(["--version"])
+        cli.main(["--version"])
     assert e.value.code == 0 and capsys.readouterr().out.startswith("vexo ")
