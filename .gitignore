@@ -10,3 +10,6 @@ wheels/
 .venv
 .coverage
 htmlcov/
+
+# Private working notes (kept in their own local git repo, never published)
+docs/internal/
