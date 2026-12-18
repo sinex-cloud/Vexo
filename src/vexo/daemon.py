@@ -73,6 +73,7 @@ class Daemon:
         self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
         self.verbose = verbose  # show speech that was ignored for lack of the wake phrase
         self._ended_at = None  # when the sentence being handled stopped, for the timing log
+        self.question = ""  # the last question the AI asked: a yes unlocks something only if it named a risky action
         self.muted = self.busy = self.pending = False
         self.gen = 0  # which request is current; an older one that finishes late is dropped
         self.current = ""  # what Claude is working on
@@ -213,7 +214,7 @@ class Daemon:
             except Exception as e:  # a failed command must not end the service
                 self.notify(f"That failed: {e}")
                 return
-        if self.pending and safety.is_yes(command):  # the one thing that unlocks an irreversible action
+        if self.pending and safety.is_yes(command) and safety.question_unlocks(self.question):  # unlocks an irreversible action
             safety.approve(window=desktop.active_address())
         asked = command
         if self.busy:  # steering: drop the old request, but tell Claude what it was
@@ -290,6 +291,7 @@ class Daemon:
                 ignored = True
                 return
             self.pending = is_question(reply)
+            self.question = reply if self.pending else ""
             self.asked_at = self.clock()
             self.notify(reply)
         except AgentError as e:

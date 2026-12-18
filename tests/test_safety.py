@@ -104,3 +104,33 @@ def test_close_window_refuses_when_the_focus_moved_since_the_yes(monkeypatch):
     safety.approve(window="0xaa")
     result = tools.close_window()
     assert closed == [] and result.startswith("blocked") and "window" in result
+
+
+@pytest.mark.parametrize("question,unlocks", [
+    ("Close the Files window?", True), ("Close Brave, the tab 'Inbox'?", True), ("Delete the draft?", True),
+    ("Run `ls -la` in the terminal?", True), ("Quit the browser?", True), ("Shut it down?", True),
+    ("Execute the command?", True), ("Kill that process?", True),
+    ("Do you like pizza?", False), ("Shall I continue?", False), ("Is this the right page?", False),
+    ("Should I open it in a new tab?", False), ("", False),
+])
+def test_a_yes_unlocks_only_when_the_question_named_the_risky_action(question, unlocks):
+    """A yes to "Shall I continue?" must not become permission to close a window a moment later."""
+    assert safety.question_unlocks(question) is unlocks
+
+
+def test_a_yes_to_an_unrelated_question_unlocks_nothing():
+    jobs = []
+    r = DaemonRig("Do you like pizza?", handled=False, submit=jobs.append)
+    r.hear("Hey Vexo, order food")
+    jobs.pop()()
+    r.hear("yes")
+    assert not safety.approval_file().exists()
+
+
+def test_a_yes_to_a_terminal_question_unlocks_it():
+    jobs = []
+    r = DaemonRig("Run `ls` in the terminal?", handled=False, submit=jobs.append)
+    r.hear("Hey Vexo, list the files")
+    jobs.pop()()
+    r.hear("yes")
+    assert safety.approval_file().exists()

@@ -10,6 +10,9 @@ from pathlib import Path
 
 APPROVAL_SECONDS = 60  # a yes is good for one risky action, for this long
 _YES = re.compile(r"^\W*(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|confirm|confirmed|proceed|please do|correct)\b", re.I)
+_RISKY_WORDS = re.compile(
+    r"\b(close|closing|delete|deleting|remove|removing|quit|exit|kill|erase|discard|terminate|shut|run|running|execute|executing|command)\b",
+    re.I)
 _DELETE_KEYS = {"delete", "kp_delete"}
 
 
@@ -21,6 +24,12 @@ def approval_file() -> Path:
 def is_yes(text: str) -> bool:
     """Does this answer start with a clear yes? "yes, close it" is one; "no, don't" and "maybe" are not."""
     return bool(_YES.match(text.strip()))
+
+
+def question_unlocks(question: str) -> bool:
+    """Did the AI's question name an action the lock covers? Only then does a yes unlock it: a yes to "Shall I continue?"
+    must not become permission to close a window a moment later."""
+    return bool(_RISKY_WORDS.search(question))
 
 
 def approve(clock=time.time, window: str = "") -> None:
@@ -59,4 +68,5 @@ def risky_keys(keys: str) -> bool:
 def blocked(action: str) -> str:
     """What the AI is told when it tries a risky action without a yes."""
     return (f"blocked: {action} needs the user's yes first, given while that same window is focused. Ask one yes/no "
-            "question that ends in '?', naming the app and the window title, and stop. Only after they say yes, try again.")
+            "question that ends in '?', naming the app and the window title and saying plainly what you will do "
+            "(close, delete or run), and stop. Only after they say yes, try again.")
