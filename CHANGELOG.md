@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- One failed sentence (a transcription, voice-check or command error) is logged and listening goes on; only ten failures in a row stop the service, so systemd restarts it fresh.
 - Your own voice commands: `~/.config/vexo/commands.toml` maps a phrase to a program, run instantly with no AI and no shell. "stop", "sleep" and the other done-phrases cannot be taken over.
 - CI: read-only token, locked dependency install, a coverage floor of 88%, and Dependabot for dependencies and Actions. `SECURITY.md` now lists what is enforced in code and what is only a request to the AI.
 - The systemd unit sets `NoNewPrivileges=yes` and escapes `%` and `$` in the Python path.

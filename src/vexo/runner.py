@@ -15,6 +15,7 @@ from vexo.log import debug_on
 RECORDINGS = DATA_DIR / "recordings"
 MIC_RETRIES = 3  # reopen a lost microphone this many times before giving up
 MIC_RETRY_WAIT = 2.0
+MAX_FAILURES = 10  # failed sentences in a row before the service stops and systemd restarts it
 
 
 class Heard(NamedTuple):
@@ -151,18 +152,25 @@ def _listen(record: bool) -> None:
     announce("Ready")
     status.publish("sleeping")
     mic = metered(audio.frames(), daemon)
-    lost = 0
+    lost = failures = 0
     while True:
-        pcm, text, spoken_at, ended_at = sentence(mic, is_speech, lambda text: patience(text, daemon.is_open()))
-        if pcm is None:  # the microphone stream ended (unplugged, or PipeWire restarted): try to reopen it
-            lost += 1
-            mic = reopen_mic(lost, daemon)
-            continue
-        lost = 0
-        if record:
-            audio.save(pcm, text, RECORDINGS)
-        if text:
-            def owner(follow_up=False, pcm=pcm, text=text):
-                return wake.is_owner(pcm, follow_up, text)
+        try:
+            pcm, text, spoken_at, ended_at = sentence(mic, is_speech, lambda text: patience(text, daemon.is_open()))
+            if pcm is None:  # the microphone stream ended (unplugged, or PipeWire restarted): try to reopen it
+                lost += 1
+                mic = reopen_mic(lost, daemon)
+                continue
+            lost = 0
+            if record:
+                audio.save(pcm, text, RECORDINGS)
+            if text:
+                def owner(follow_up=False, pcm=pcm, text=text):
+                    return wake.is_owner(pcm, follow_up, text)
 
-            daemon.hear(text, owner, spoken_at, ended_at)
+                daemon.hear(text, owner, spoken_at, ended_at)
+            failures = 0
+        except Exception as e:  # noqa: BLE001 - one bad sentence must not end a service that runs all day
+            failures += 1
+            log.error(f"listening failed ({failures}/{MAX_FAILURES}): {type(e).__name__}: {e}")
+            if failures >= MAX_FAILURES:
+                sys.exit("vexo: listening keeps failing, so it stops here and systemd can start it fresh")

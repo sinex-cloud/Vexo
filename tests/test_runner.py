@@ -184,7 +184,7 @@ def test_reading_time_grows_with_the_text_and_a_question_waits_for_the_answer():
     assert runner.reading_time("Send it?") == settings["ask_window"]
 
 
-class _Stop(Exception):
+class _Stop(BaseException):
     """Ends the endless listening loop in a test."""
 
 
@@ -273,3 +273,51 @@ def test_the_stop_signal_reaches_the_daemon(monkeypatch, tmp_path):
     finally:
         signal.signal(signal.SIGUSR1, old[0])
         signal.signal(signal.SIGUSR2, old[1])
+
+
+def test_one_bad_sentence_does_not_end_the_service(monkeypatch, tmp_path):
+    """A crash in transcription, the voice check or a command used to end the process: now it is logged and listening goes on."""
+    from vexo import daemon
+
+    pcm = np.zeros(16000, np.int16)
+    seen = _wire(monkeypatch, tmp_path, [runner.Heard(pcm, "boom", 0.0, 1.0), runner.Heard(pcm, "stop", 2.0, 3.0)])
+    real_hear = daemon.Daemon.hear
+
+    def hear(self, text, owner, spoken_at, ended_at):
+        if text == "boom":
+            raise RuntimeError("the voice model fell over")
+        real_hear(self, text, owner, spoken_at, ended_at)
+
+    monkeypatch.setattr(daemon.Daemon, "hear", hear)
+    with pytest.raises(_Stop):
+        runner._listen(record=False)
+    assert seen["heard"] == [("stop", True)]
+
+
+def test_a_failure_while_listening_is_survived_too(monkeypatch, tmp_path):
+    pcm = np.zeros(16000, np.int16)
+    seen = _wire(monkeypatch, tmp_path, [runner.Heard(pcm, "stop", 2.0, 3.0)])
+    first = runner.sentence
+    calls = []
+
+    def flaky(mic, is_speech, wait_for_more=None):
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("pipewire hiccup")
+        return first(mic, is_speech, wait_for_more)
+
+    monkeypatch.setattr(runner, "sentence", flaky)
+    with pytest.raises(_Stop):
+        runner._listen(record=False)
+    assert seen["heard"] == [("stop", True)]
+
+
+def test_a_service_that_keeps_failing_stops_so_systemd_can_restart_it(monkeypatch, tmp_path):
+    _wire(monkeypatch, tmp_path, [])
+
+    def always_fails(mic, is_speech, wait_for_more=None):
+        raise RuntimeError("broken for good")
+
+    monkeypatch.setattr(runner, "sentence", always_fails)
+    with pytest.raises(SystemExit, match="keeps failing"):
+        runner._listen(record=False)
