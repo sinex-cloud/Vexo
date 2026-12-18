@@ -145,3 +145,19 @@ def test_the_doctor_reports_the_real_sway_and_its_version(session, monkeypatch):
     monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
     [check] = doctor._compositor()
     assert check.status == doctor.OK and check.detail.startswith("sway, ") and check.detail[-1].isdigit()
+
+
+def test_the_close_lock_holds_on_a_real_window_and_a_yes_opens_it_once(session, monkeypatch):
+    """The AI's close_window tool against a real compositor: refused without a yes, done with one, then locked again."""
+    from vexo import safety, tools
+
+    monkeypatch.setattr(desktop, "active_address", _REAL_ACTIVE_ADDRESS)
+    victim = session("vexo-victim")
+    assert tools.close_window().startswith("blocked")
+    assert any(w["address"] == victim["address"] for w in sway.windows())
+    safety.approve(window=victim["address"])
+    assert tools.close_window() == "closed"
+    _until(lambda: not any(w["address"] == victim["address"] for w in sway.windows()))
+    other = session("vexo-other")
+    assert tools.close_window().startswith("blocked")  # the one yes was used up
+    assert any(w["address"] == other["address"] for w in sway.windows())
