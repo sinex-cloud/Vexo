@@ -21,6 +21,12 @@ _DEFAULT_APPS = {
 }
 
 
+_KIND_ALIASES = {  # other ways of saying the same kind of app
+    "file manager": "files", "file explorer": "files", "files app": "files", "folders": "files",
+    "web browser": "browser", "internet": "browser", "command line": "terminal", "console": "terminal",
+}
+
+
 def _run(argv: list[str], binary: bool = False):
     return process.run(argv, binary=binary)
 
@@ -233,6 +239,7 @@ def _default_app(kind: str, apps: list[App]) -> App | None:
 def _find_app(name: str) -> App | None:
     apps = list_apps()
     key = name.strip().lower()
+    key = _KIND_ALIASES.get(key, key)
     return _default_app(key, apps) if key in _DEFAULT_APPS else match_app(key, apps, cutoff=0.8)
 
 

@@ -165,3 +165,13 @@ def test_in_terminal_is_false_when_the_compositor_cannot_answer(monkeypatch):
 
     monkeypatch.setattr(desktop.compositor, "current", broken)
     assert desktop.in_terminal() is False
+
+
+@pytest.mark.parametrize("said,kind", [("file manager", "files"), ("File Explorer", "files"), ("web browser", "browser"),
+                                       ("command line", "terminal"), ("files", "files")])
+def test_other_names_for_a_kind_of_app_find_the_default_app(monkeypatch, said, kind):
+    asked = []
+    monkeypatch.setattr(desktop, "list_apps", lambda: [])
+    monkeypatch.setattr(desktop, "_default_app", lambda k, apps: asked.append(k) or desktop.App(k, k + ".desktop"))
+    assert desktop._find_app(said).name == kind
+    assert asked == [kind]
