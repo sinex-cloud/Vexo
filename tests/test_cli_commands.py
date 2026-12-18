@@ -183,3 +183,17 @@ def test_say_prints_the_answer_of_a_command_that_answers(capsys, monkeypatch):
     monkeypatch.setattr(fastlane, "execute", lambda action: "Battery 57%, discharging.")
     cli.cmd_say("battery level")
     assert capsys.readouterr().out.strip() == "Battery 57%, discharging."
+
+
+def test_say_dry_run_of_a_chain_lists_each_step(monkeypatch, capsys):
+    monkeypatch.setattr(fastlane, "execute", lambda action: pytest.fail("a dry run must not run anything"))
+    cli.main(["say", "--dry-run", "workspace", "2", "and", "then", "fullscreen"])
+    assert capsys.readouterr().out.splitlines() == ["would run: workspace 2", "would run: fullscreen"]
+
+
+def test_say_runs_a_chain_in_order_and_stops_at_the_first_failure(monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(fastlane, "execute", lambda action: ran.append(action.name) or action.name != "workspace")
+    cli.main(["say", "fullscreen", "and", "workspace", "2", "and", "reload"])
+    assert ran == ["fullscreen", "workspace"]
+    assert capsys.readouterr().out.splitlines() == ["done: fullscreen", "stopped: workspace 2 did not work"]

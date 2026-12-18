@@ -15,16 +15,20 @@ from vexo.config import settings
 
 
 def cmd_say(text: str, dry_run: bool = False) -> None:
-    action = fastlane.match(text)
-    if action is None or action.name in ("stop", "mute", "unmute"):
+    steps = [a for a, _ in fastlane.match_all(text) or []] or [fastlane.match(text)]  # a chain, or one command
+    if None in steps or any(a.name in ("stop", "mute", "unmute") for a in steps):
         print(f"not a fast command: {text!r}")
-    elif dry_run:
-        program = f" ({shlex.join(fastlane.custom_command(action.arg))})" if action.name == "custom" else ""
-        print(f"would run: {action.name} {action.arg}".rstrip() + program)
-    elif not (result := fastlane.execute(action)):
-        print(f"not a fast command: {text!r}")
-    else:  # a command that answers (the time, the battery) says the answer
-        print(result if isinstance(result, str) else f"done: {action.name} {action.arg}".rstrip())
+        return
+    for action in steps:
+        if dry_run:
+            program = f" ({shlex.join(fastlane.custom_command(action.arg))})" if action.name == "custom" else ""
+            print(f"would run: {action.name} {action.arg}".rstrip() + program)
+        elif not (result := fastlane.execute(action)):
+            print(f"stopped: {action.name} {action.arg}".rstrip() + " did not work" if len(steps) > 1
+                  else f"not a fast command: {text!r}")
+            return
+        else:  # a command that answers (the time, the battery) says the answer
+            print(result if isinstance(result, str) else f"done: {action.name} {action.arg}".rstrip())
 
 
 def cmd_listen_once() -> None:
