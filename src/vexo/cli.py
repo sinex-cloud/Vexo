@@ -16,13 +16,16 @@ from vexo.config import settings
 
 def cmd_say(text: str, dry_run: bool = False) -> None:
     action = fastlane.match(text)
-    if dry_run and action is not None and action.name not in ("stop", "mute", "unmute"):
+    if action is None or action.name in ("stop", "mute", "unmute"):
+        print(f"not a fast command: {text!r}")
+    elif dry_run:
         program = f" ({shlex.join(fastlane.custom_command(action.arg))})" if action.name == "custom" else ""
         print(f"would run: {action.name} {action.arg}".rstrip() + program)
-    elif action is None or action.name in ("stop", "mute", "unmute") or dry_run or not fastlane.execute(action):
+    elif not (result := fastlane.execute(action)):
         print(f"not a fast command: {text!r}")
-    else:
-        print(f"done: {action.name} {action.arg}".rstrip())
+    else:  # a command that answers (the time, the battery) says the answer
+        print(result if isinstance(result, str) else f"done: {action.name} {action.arg}".rstrip())
+
 
 def cmd_listen_once() -> None:
     from vexo import audio, speech

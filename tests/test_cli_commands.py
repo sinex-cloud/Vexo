@@ -177,3 +177,9 @@ def test_status_shows_the_mode_and_what_it_last_said(capsys):
     cli.cmd_status()
     out = capsys.readouterr().out
     assert "running" in out and "listening" in out and "Opened Files." in out and "provider" in out
+
+
+def test_say_prints_the_answer_of_a_command_that_answers(capsys, monkeypatch):
+    monkeypatch.setattr(fastlane, "execute", lambda action: "Battery 57%, discharging.")
+    cli.cmd_say("battery level")
+    assert capsys.readouterr().out.strip() == "Battery 57%, discharging."
