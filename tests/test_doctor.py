@@ -219,3 +219,16 @@ def test_a_socket_owned_by_someone_else_is_not_ydotoold(monkeypatch, tmp_path):
         assert doctor._ydotool_socket() is False
     finally:
         sock.close()
+
+
+def test_a_terminal_gets_colour_but_a_pipe_or_no_color_does_not(capsys, monkeypatch):
+    checks = [doctor.Check("a", doctor.OK, "fine"), doctor.Check("b", doctor.WARN, "hmm", "do this")]
+    doctor.report(checks)
+    assert "\033[" not in capsys.readouterr().out  # captured output is not a terminal
+    monkeypatch.setattr(doctor.sys.stdout, "isatty", lambda: True, raising=False)
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    doctor.report(checks)
+    assert "\033[32m  ok  \033[0m" in capsys.readouterr().out
+    monkeypatch.setenv("NO_COLOR", "1")
+    doctor.report(checks)
+    assert "\033[" not in capsys.readouterr().out

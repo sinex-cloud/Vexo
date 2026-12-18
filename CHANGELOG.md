@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- `vexo doctor` is coloured on a terminal (green ok, yellow warn, red FAIL) and plain in a pipe or when `NO_COLOR` is set.
 - The OpenAI-compatible adapter was run for real against a local model (Ollama, `qwen3-vl:4b`): tool calls and screenshots work. Answers took 9 to 16 s on an 8 GB laptop GPU, and the model misread a clock, so local small models are for trying out, not for daily use.
 - `vexo status` shows whether Vexo is running, what it is doing, what it last said and which AI it uses.
 - Click marker: with the Omarchy overlay, a cursor arrow in the V's colours glides onto the spot where the AI is about to click and presses, so you can see what it is doing. The real click follows 0.25 s later. Turn it off with `show_marker = false`. After updating, restart the shell once (`omarchy-restart-shell`) so it loads the new overlay.

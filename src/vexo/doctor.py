@@ -188,17 +188,26 @@ def check_all() -> list[Check]:
     return checks
 
 
+def _paint(text: str, code: str) -> str:
+    """Colour for a terminal. Nothing for a pipe, a file or when NO_COLOR is set (https://no-color.org)."""
+    if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+        return text
+    return f"\033[{code}m{text}\033[0m"
+
+
 def report(checks: list[Check], as_json: bool = False) -> int:
     """Print the results; returns the exit code (1 when something required failed)."""
     if as_json:
         print(json.dumps([c._asdict() for c in checks], indent=2))
     else:
-        mark = {OK: "  ok  ", WARN: " warn ", FAIL: " FAIL "}
+        mark = {OK: ("  ok  ", "32"), WARN: (" warn ", "33"), FAIL: (" FAIL ", "1;31")}
         for c in checks:
-            print(f"[{mark[c.status]}] {c.name}: {c.detail}")
+            word, code = mark[c.status]
+            print(f"[{_paint(word, code)}] {c.name}: {c.detail}")
             if c.fix and c.status != OK:
-                print(f"           fix: {c.fix}")
+                print(f"           fix: {_paint(c.fix, '36')}")
         failed = sum(c.status == FAIL for c in checks)
         warned = sum(c.status == WARN for c in checks)
-        print(f"\n{failed} failed, {warned} warnings." if failed or warned else "\nEverything is ready.")
+        print(f"\n{_paint(f'{failed} failed, {warned} warnings.', '1;33')}" if failed or warned
+              else f"\n{_paint('Everything is ready.', '1;32')}")
     return 1 if any(c.status == FAIL for c in checks) else 0
