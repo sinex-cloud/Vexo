@@ -15,12 +15,15 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 missing=()
-for tool in grim wtype ydotool pw-record wpctl hyprctl; do
+for tool in grim wtype ydotool pw-record wpctl; do
     command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
 done
+if ! command -v hyprctl >/dev/null 2>&1 && ! command -v swaymsg >/dev/null 2>&1; then
+    missing+=("hyprctl or swaymsg")
+fi
 if [ "${#missing[@]}" -gt 0 ]; then
     echo "vexo: these tools are missing: ${missing[*]}"
-    echo "      On Arch or Omarchy: sudo pacman -S grim wtype ydotool pipewire wireplumber hyprland"
+    echo "      On Arch or Omarchy: sudo pacman -S grim wtype ydotool pipewire wireplumber hyprland   (or sway instead of hyprland)"
     echo "      (vexo doctor explains each one after the install.)"
 fi
 
