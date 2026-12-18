@@ -281,6 +281,8 @@ show_heard = false       # a popup with what it heard after every command
 provider = "claude"      # or openrouter, gemini, ollama, openai: see "Choose your AI"
 claude_model = "sonnet"
 attach_screen = false    # send a screenshot with each request: faster looks, more tokens
+confirm_terminal_commands = true  # the AI needs your yes before it runs a command in a terminal
+compositor = "auto"      # or "hyprland" or "sway", if the automatic choice is wrong
 ```
 
 A mistake in this file never stops Vexo: the bad line is skipped, a warning is logged, and `vexo config` and `vexo doctor` show it.
@@ -295,7 +297,7 @@ Your own rules for the AI go in `~/.config/vexo/instructions.txt` (up to 2000 ch
 | `GPU unavailable, using the CPU` | The NVIDIA libraries are not installed. Vexo still works, a little slower (about 0.3 s with `base.en`, 0.9 s with `small.en` on a 20-core laptop). | Optional, about 2 GB: `uv sync --extra gpu` in the repo folder. |
 | It ignores you (`voice match 0.3x (ignored)` in the log) | Your voice scores below `speaker_threshold`, often with a different mic or a noisy room. | Run `vexo enroll` again in the same place you use it. It records normal, short and quiet speech, so quiet "Hey Vexo" scores like normal speech. Or lower `speaker_threshold` a little. |
 | Other people can wake it | The threshold is too low. | Raise `speaker_threshold`, then `vexo enroll` again. |
-| Clicks and keys do nothing | The `ydotool` daemon is not running. | `systemctl --user enable --now ydotool` |
+| Clicks and keys do nothing | The `ydotool` daemon is not running. | `systemctl --user enable --now ydotool` (without systemd, start `ydotoold` with your init system) |
 | No V on screen | The overlay is not installed or the shell has not loaded it. | `vexo install-overlay --now` (Omarchy only; elsewhere replies are desktop popups). |
 | `vexo: the models are missing` | The speech or voice-check model was never downloaded (the service does not download). | `vexo download-models` |
 | Mishears names (Vercel, Zsh) | The small speech models do not know rare words. | Say it as a command to the AI ("open the browser and go to vercel dot com"), or try `speech_model = "small.en"`. |
