@@ -216,3 +216,69 @@ def test_enrollment_stops_when_nothing_is_heard(tmp_path, monkeypatch):
 def test_and_vexo_wakes_it():
     assert strip_wake("and Vexo, scroll down") == "scroll down"
     assert strip_wake("and then open the browser") is None
+
+
+def test_download_does_nothing_when_the_model_is_already_there(monkeypatch, tmp_path):
+    model = tmp_path / "speaker.onnx"
+    model.write_text("x")
+    monkeypatch.setattr(wake, "MODEL_FILE", model)
+    monkeypatch.setattr(wake.urllib.request, "urlretrieve", lambda *a: pytest.fail("downloaded again"))
+    wake.download_model()
+
+
+def test_embed_feeds_float_audio_to_the_extractor_and_builds_it_once(monkeypatch):
+    import sys
+    import types
+
+    fed, built = [], []
+
+    class Stream:
+        def accept_waveform(self, sample_rate, waveform):
+            fed.append((sample_rate, waveform.dtype, float(waveform.max())))
+
+        def input_finished(self):
+            fed.append("done")
+
+    class Extractor:
+        def __init__(self, config):
+            built.append(config)
+
+        def create_stream(self):
+            return Stream()
+
+        def compute(self, stream):
+            return [1.0, 2.0, 3.0]
+
+    fake = types.SimpleNamespace(
+        SpeakerEmbeddingExtractor=Extractor,
+        SpeakerEmbeddingExtractorConfig=lambda model: model)
+    monkeypatch.setitem(sys.modules, "sherpa_onnx", fake)
+    monkeypatch.setattr(wake, "_extractor", None)
+    monkeypatch.setattr(wake, "download_model", lambda: None)
+    pcm = np.full(16000, 16384, np.int16)
+    assert wake.embed(pcm).tolist() == [1.0, 2.0, 3.0]
+    wake.embed(pcm)
+    assert len(built) == 1
+    assert fed[0] == (16000, np.dtype("float32"), 0.5) and fed[1] == "done"
+
+
+def test_the_microphone_is_closed_even_when_recording_fails(monkeypatch):
+    import sys
+    import types
+
+    closed = []
+
+    class Mic:
+        def close(self):
+            closed.append(True)
+
+    def broken(mic, is_speech, wait, silence):
+        raise RuntimeError("no microphone")
+
+    audio = types.SimpleNamespace(speech_detector=lambda: "vad", frames=Mic, record_utterance=broken)
+    monkeypatch.setitem(sys.modules, "vexo.audio", audio)
+    monkeypatch.setattr("vexo.audio", audio, raising=False)
+    record = wake._from_the_microphone()
+    with pytest.raises(RuntimeError):
+        record("Hey Vexo")
+    assert closed == [True]
