@@ -14,3 +14,12 @@ def no_real_window(monkeypatch):
     from vexo import desktop
 
     monkeypatch.setattr(desktop, "active_address", lambda: "")
+
+
+@pytest.fixture(autouse=True)
+def hyprland_session(monkeypatch):
+    """Tests run as if on Hyprland, whatever the machine is; the compositor tests choose their own."""
+    from vexo import compositor
+    from vexo.compositor import hyprland
+
+    monkeypatch.setattr(compositor, "_chosen", hyprland)

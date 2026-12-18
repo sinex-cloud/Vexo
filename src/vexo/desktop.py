@@ -1,15 +1,13 @@
 """Every call that looks at or controls the desktop."""
 
-import json
-import re
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+from vexo import compositor, process
 from vexo.apps import App, launch_app, list_apps, match_app
 from vexo.config import settings
-from vexo.errors import ToolMissing
 from vexo.log import log
 
 ICON = Path(__file__).parent / "assets" / "vexo.svg"
@@ -21,101 +19,63 @@ _DEFAULT_APPS = {
     "terminal": [["xdg-terminal-exec", "--print-id"]],
     "files": [["xdg-mime", "query", "default", "inode/directory"]],
 }
-_syntax: str | None = None  # how this Hyprland takes dispatch commands: "lua" or "legacy"; found on first use
 
 
 def _run(argv: list[str], binary: bool = False):
-    try:
-        return subprocess.run(argv, check=True, capture_output=True, text=not binary, timeout=15).stdout
-    except FileNotFoundError:
-        raise ToolMissing(argv[0]) from None
-
-
-def _dispatch(*args: str) -> str:
-    return _run(["hyprctl", "dispatch", *args]).strip()
-
-
-def syntax() -> str:
-    """"lua" for a Hyprland with the Lua config (0.55 and later), "legacy" for the classic dispatchers.
-
-    Found once by sending the cursor to where it already is, which changes nothing either way."""
-    global _syntax
-    if _syntax is None:
-        pos = json.loads(_run(["hyprctl", "cursorpos", "-j"]))
-        probe = f"hl.dsp.cursor.move({{ x = {int(pos['x'])}, y = {int(pos['y'])} }})"
-        _syntax = "lua" if _dispatch(probe) == "ok" else "legacy"
-        log.debug(f"Hyprland takes {_syntax} dispatch commands")
-    return _syntax
-
-
-def dispatch(lua: str, legacy: str) -> None:
-    """Run one Hyprland dispatcher, written in both syntaxes; the one this Hyprland understands is sent."""
-    out = _dispatch(lua) if syntax() == "lua" else _dispatch(*legacy.split())
-    if out != "ok":
-        raise RuntimeError(f"hyprctl: {out}")
-
-
-def _monitor() -> dict:
-    monitors = json.loads(_run(["hyprctl", "monitors", "-j"]))
-    return next((m for m in monitors if m.get("focused")), monitors[0])
+    return process.run(argv, binary=binary)
 
 
 WORKSPACES = 10  # Omarchy binds 1 to 10; a typo must not create workspace 99999
 
 
 def focus_workspace(n: int) -> None:
-    dispatch(f'hl.dsp.focus({{ workspace = "{int(n)}" }})', f"workspace {int(n)}")
+    compositor.current().focus_workspace(int(n))
 
 
 def move_to_workspace(n: int) -> None:
-    dispatch(f'hl.dsp.window.move({{ workspace = "{int(n)}" }})', f"movetoworkspace {int(n)}")
+    compositor.current().move_to_workspace(int(n))
 
 
 def close_window() -> None:
-    dispatch("hl.dsp.window.close()", "killactive")
+    compositor.current().close_window()
 
 
 def fullscreen() -> None:
-    dispatch('hl.dsp.window.fullscreen({ mode = "fullscreen" })', "fullscreen 0")
+    compositor.current().fullscreen()
 
 
 def focus_direction(d: str) -> None:
     if d not in ("l", "r", "u", "d"):
         raise ValueError(f"bad direction: {d}")
-    dispatch(f'hl.dsp.focus({{ direction = "{d}" }})', f"movefocus {d}")
+    compositor.current().focus_direction(d)
 
 
 def windows() -> list[dict]:
-    return json.loads(_run(["hyprctl", "clients", "-j"]))
+    """Every window: address, class, title, workspace {id, name}, at [x, y], size [w, h], focusHistoryID (0 = focused)."""
+    return compositor.current().windows()
 
 
 def active_class() -> str:
     """The app class of the focused window ("" if none)."""
-    return json.loads(_run(["hyprctl", "activewindow", "-j"])).get("class", "")
+    return compositor.current().active().get("class", "")
 
 
 def active_address() -> str:
     """The address of the focused window ("" if none or unknown)."""
     try:
-        return json.loads(_run(["hyprctl", "activewindow", "-j"])).get("address", "")
+        return compositor.current().active().get("address", "")
     except Exception:  # noqa: BLE001 - this only narrows a safety check, it must never break the caller
         return ""
 
 
 def focus_window(address: str) -> None:
-    if not re.fullmatch(r"0x[0-9a-fA-F]+", address):  # it ends up inside Lua code
-        raise ValueError(f"bad window address: {address}")
-    dispatch(f'hl.dsp.focus({{ window = "address:{address}" }})', f"focuswindow address:{address}")
+    compositor.current().focus_window(address)
 
 
 def move_cursor(x: int, y: int) -> None:
     """x, y are screenshot coordinates on the focused monitor."""
-    m = _monitor()
-    _cursor(int(x) + m["x"], int(y) + m["y"])
-
-
-def _cursor(x: int, y: int) -> None:
-    dispatch(f"hl.dsp.cursor.move({{ x = {x}, y = {y} }})", f"movecursor {x} {y}")
+    m = compositor.current().monitor()
+    compositor.current().move_cursor_to(int(x) + m["x"], int(y) + m["y"])
 
 
 def click(x: int, y: int, button: str = "left", count: int = 1) -> None:
@@ -132,10 +92,10 @@ def scroll(direction: str, amount: int = 5) -> None:
 
 def scroll_window(direction: str, amount: int = 5) -> None:
     """Scroll the focused window, wherever the mouse was left."""
-    w = json.loads(_run(["hyprctl", "activewindow", "-j"]))
+    w = compositor.current().active()
     if w.get("at"):
         cx, cy = (p + s // 2 for p, s in zip(w["at"], w["size"], strict=True))
-        _cursor(cx, cy)
+        compositor.current().move_cursor_to(cx, cy)
     scroll(direction, amount)
 
 
@@ -188,7 +148,7 @@ def notify(message: str) -> None:
 
 def screenshot() -> bytes:
     """JPEG of the focused monitor; one pixel is one screen coordinate."""
-    return _run(["grim", "-s", "1", "-o", _monitor()["name"], "-t", "jpeg", "-q", "70", "-"], binary=True)
+    return _run(["grim", "-s", "1", "-o", compositor.current().monitor()["name"], "-t", "jpeg", "-q", "70", "-"], binary=True)
 
 
 def look() -> tuple[bytes, str]:

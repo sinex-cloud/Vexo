@@ -30,6 +30,7 @@ _DEFAULTS = {
     "short_threshold": 0.2,  # voice check for a short follow-up or answer (3 words or fewer): one word embeds poorly
     "show_heard": False,  # a popup with what it heard, for every command (the overlay shows its state)
     "popups": False,  # also send replies as desktop popups; the overlay shows them already
+    "compositor": "auto",  # window and workspace control: auto, hyprland or sway
     "provider": "claude",  # the AI: "claude" (your Claude plan), or openai, openrouter, gemini, ollama (an API; see the README)
     "claude_model": "sonnet",
     "openai_base_url": "",  # only for a service without a preset (LM Studio, vLLM ...); empty: the provider's own address
@@ -38,7 +39,11 @@ _DEFAULTS = {
     "openai_vision": True,  # send screenshots to the model; turn off for models that cannot read images
     "attach_screen": False,  # send a screenshot and the window list with each request (saves one model turn)
 }
-_CHOICES = {"speech_device": ("auto", "cuda", "cpu"), "provider": ("claude", "openai", "openrouter", "gemini", "ollama")}
+_CHOICES = {
+    "speech_device": ("auto", "cuda", "cpu"),
+    "compositor": ("auto", "hyprland", "sway"),
+    "provider": ("claude", "openai", "openrouter", "gemini", "ollama"),
+}
 _SECONDS = ("window", "ask_window", "silence", "continue_wait", "hold")  # must be zero or more
 _SCORES = ("speaker_threshold", "follow_up_threshold", "short_threshold")  # voice match scores run from -1 to 1
 

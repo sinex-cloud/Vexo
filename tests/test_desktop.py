@@ -4,15 +4,16 @@ import subprocess
 
 import pytest
 
-from vexo import desktop, errors
+from vexo import desktop, errors, process
 from vexo.apps import App
+from vexo.compositor import hyprland
 
 
 @pytest.fixture
 def calls(monkeypatch):
     log = []
-    monkeypatch.setattr(desktop, "_syntax", "lua")
-    monkeypatch.setattr(desktop, "_run", lambda argv, **kw: log.append(argv) or "ok")
+    monkeypatch.setattr(hyprland, "_syntax", "lua")
+    monkeypatch.setattr(process, "run", lambda argv, **kw: log.append(argv) or "ok")
     return log
 
 
@@ -22,7 +23,7 @@ def test_workspace_uses_lua_dispatcher(calls):
 
 
 def test_click_offsets_by_monitor_then_clicks(calls, monkeypatch):
-    monkeypatch.setattr(desktop, "_monitor", lambda: {"name": "X", "x": 100, "y": 0})
+    monkeypatch.setattr(hyprland, "monitor", lambda: {"name": "X", "x": 100, "y": 0})
     desktop.click(10, 20)
     assert calls == [
         ["hyprctl", "dispatch", "hl.dsp.cursor.move({ x = 110, y = 20 })"],
@@ -57,7 +58,7 @@ def test_default_browser_falls_back_to_xdg_settings(monkeypatch):
     def run(argv, **kw):
         calls.append(argv[0])
         if argv[0] == "omarchy-cmd-default-browser":
-            raise desktop.ToolMissing(argv[0])
+            raise errors.ToolMissing(argv[0])
         return "firefox.desktop\n"
     monkeypatch.setattr(desktop, "_run", run)
     app = desktop._default_app("browser", [desktop.App("Firefox", "firefox.desktop")])
@@ -66,7 +67,7 @@ def test_default_browser_falls_back_to_xdg_settings(monkeypatch):
 
 def test_default_browser_unknown_everywhere_is_none(monkeypatch):
     def run(argv, **kw):
-        raise desktop.ToolMissing(argv[0])
+        raise errors.ToolMissing(argv[0])
     monkeypatch.setattr(desktop, "_run", run)
     assert desktop._default_app("browser", []) is None
 
@@ -76,7 +77,7 @@ def test_desktop_run_turns_a_missing_tool_into_toolmissing(monkeypatch):
         raise FileNotFoundError(2, "no such file")
     monkeypatch.setattr(desktop.subprocess, "run", boom)
     with pytest.raises(errors.ToolMissing):
-        desktop._run(["grim", "-"])
+        process.run(["grim", "-"])
 
 
 def test_questions_stay_visible_for_the_whole_window(monkeypatch):
