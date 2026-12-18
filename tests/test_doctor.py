@@ -86,6 +86,7 @@ def done(out="", code=0):
 
 def test_ydotool_needs_its_daemon_and_uinput(monkeypatch):
     monkeypatch.setattr(doctor, "_which", lambda tool: "/usr/bin/" + tool)
+    monkeypatch.setattr(doctor, "_ydotool_socket", lambda: False)
     monkeypatch.setattr(doctor, "_run", done("inactive"))
     monkeypatch.setattr(doctor.os, "access", lambda path, mode: False)
     by_name = {c.name: c for c in doctor._input()}
@@ -177,3 +178,28 @@ def test_brightness_tool_is_optional(monkeypatch):
     monkeypatch.setattr(doctor, "_provider", lambda: [])
     checks = {c.name: c for c in doctor.check_all()}
     assert checks["brightnessctl"].status == doctor.WARN
+
+
+def test_ydotool_daemon_started_without_systemd_counts_as_running(monkeypatch):
+    monkeypatch.setattr(doctor, "_which", lambda tool: None if tool == "systemctl" else "/usr/bin/" + tool)
+    monkeypatch.setattr(doctor, "_ydotool_socket", lambda: True)
+    monkeypatch.setattr(doctor.os, "access", lambda path, mode: True)
+    assert all(c.status == doctor.OK for c in doctor._input() if c.name != "ydotool")
+
+
+def test_ydotool_socket_is_found_where_ydotoold_puts_it(monkeypatch, tmp_path):
+    import socket
+
+    monkeypatch.delenv("YDOTOOL_SOCKET", raising=False)
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    assert doctor._ydotool_socket() is False
+    sock = socket.socket(socket.AF_UNIX)
+    sock.bind(str(tmp_path / ".ydotool_socket"))
+    try:
+        assert doctor._ydotool_socket() is True
+    finally:
+        sock.close()
+    (tmp_path / ".ydotool_socket").unlink()
+    (tmp_path / "custom.sock").write_text("a plain file is not a socket")
+    monkeypatch.setenv("YDOTOOL_SOCKET", str(tmp_path / "custom.sock"))
+    assert doctor._ydotool_socket() is False

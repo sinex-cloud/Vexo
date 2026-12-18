@@ -5,6 +5,7 @@ It never prints your email or anything you said. Exit code 1 means a required ch
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from typing import NamedTuple
@@ -60,12 +61,19 @@ def _claude() -> list[Check]:
     return [Check("claude login", FAIL, "not signed in", "run: claude   (and sign in with your Claude plan)")]
 
 
+def _ydotool_socket() -> bool:
+    """Is ydotoold listening? It does not need systemd, so look for its socket."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    paths = [os.environ.get("YDOTOOL_SOCKET") or "", f"{runtime}/.ydotool_socket", "/tmp/.ydotool_socket"]
+    return any(p and os.path.exists(p) and stat.S_ISSOCK(os.stat(p).st_mode) for p in paths)
+
+
 def _input() -> list[Check]:
     checks = [_tool("ydotool", "mouse clicks and keys")]
     active = _run(["systemctl", "--user", "is-active", "ydotool"]).stdout.strip() if _which("systemctl") else ""
-    checks.append(Check("ydotool daemon", OK, "running") if active == "active" else Check(
+    checks.append(Check("ydotool daemon", OK, "running") if active == "active" or _ydotool_socket() else Check(
         "ydotool daemon", FAIL, f"not running ({active or 'unknown'})",
-        "systemctl --user enable --now ydotool"))
+        "systemctl --user enable --now ydotool   (without systemd: start ydotoold with your init system)"))
     writable = os.access("/dev/uinput", os.W_OK)
     checks.append(Check("/dev/uinput", OK, "writable") if writable else Check(
         "/dev/uinput", FAIL, "no permission to type or click",
