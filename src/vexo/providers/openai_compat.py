@@ -47,6 +47,7 @@ class OpenAICompatible:
         self.on_step = None
         self.look = None
         self.last: dict = {}
+        self.steps: list[dict] = []  # the tool calls of the last request, for Vexo to learn from
         self._messages: list[dict] = []
         self._asks = 0
         self._conn: http.client.HTTPConnection | None = None
@@ -143,6 +144,7 @@ class OpenAICompatible:
 
     def _converse(self, messages: list[dict]) -> str:
         started, calls, usage = time.monotonic(), 0, {}
+        self.steps = []
         for _ in range(MAX_MODEL_CALLS):
             self._forget_old_images()
             reply = self._post({"model": self.model, "messages": messages, "tools": self._tools})
@@ -168,6 +170,8 @@ class OpenAICompatible:
                     args = json.loads(request["function"].get("arguments") or "{}")
                 except ValueError:
                     args = None
+                if args is not None:
+                    self.steps.append({"tool": name, "args": args})
                 if self.on_step:
                     self.on_step(step_text(name, args or {}))
                 result, images = ("error: the arguments were not valid JSON", []) if args is None else _run_tool(name, args)

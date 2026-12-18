@@ -65,6 +65,7 @@ class Provider(Protocol):
     on_step: "callable | None"  # on_step("Clicking"): what the model is doing right now
     look: "callable | None"  # look() -> (jpeg bytes, windows as text): sent with each request
     last: dict  # how the last request went: seconds, model turns, token usage
+    steps: list[dict]  # the tool calls of the last request: [{'tool': 'open_app', 'args': {...}}], for Vexo to learn from
 
     def warm_up(self, notify) -> None: ...
     def ask(self, text: str) -> str: ...

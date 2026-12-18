@@ -20,6 +20,15 @@ def is_question(reply: str) -> bool:
     return re.search(r"\?(?:\s*\([^)]*\))?\s*$", reply) is not None
 
 
+_REMEMBER = re.compile(r"^(?:remember|save|learn) (?:that|this|it)(?: as| under)?\W*(.*)$", re.I)
+
+
+def remember_name(command: str) -> str | None:
+    """"remember that as morning setup" -> "morning setup"; None for any other sentence."""
+    m = _REMEMBER.match(command.strip())
+    return m.group(1).strip(" .!?,") if m else None
+
+
 def _in_background(job: Callable[[], None]) -> None:
     threading.Thread(target=job, daemon=True).start()
 
@@ -30,8 +39,10 @@ ANSWER_WORDS = 8  # while a question waits, longer speech without "Vexo" is not 
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
                  submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False,
-                 publish=None, note=desktop.note):
+                 publish=None, note=desktop.note, routines=None, replay=None):
         self.agent, self.execute, self.notify = agent, execute, notify
+        self.routines, self.replay = routines, replay  # saved tasks (Vexo learns) and how to run them: no AI
+        self.last_request, self.last_steps = "", []  # the last task the AI did, in case you say "remember that as ..."
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
         self.note = note  # a line for the terminal log; popups are for replies, questions and errors
         self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
@@ -159,6 +170,9 @@ class Daemon:
         self.note(command)
         if settings["show_heard"]:
             self.notify(command)
+        if (to_remember := remember_name(command)) is not None:
+            self._remember(to_remember)
+            return
         if action:
             try:
                 if self.execute(action):
@@ -179,6 +193,37 @@ class Daemon:
         ended_at = self._ended_at
         self.submit(lambda: self._ask(asked, ended_at, gen))
 
+    def _remember(self, name: str) -> None:
+        """"Remember that as morning setup": save the steps of the last task the AI did."""
+        if self.routines is None:
+            self.notify("Vexo cannot learn tasks here.")
+            return
+        if not self.last_steps or not name:
+            self.notify("There is nothing to remember yet." if not self.last_steps else "Say a name: remember that as ...")
+            return
+        from vexo.learn.store import steps_to_save
+
+        steps, problem = steps_to_save(self.last_steps)
+        if problem:
+            self.notify(problem)
+            return
+        self.routines.add(name, [self.last_request], steps)
+        self.notify(f"Remembered as {name}. Say it and it runs, with no AI.")
+
+    def _answer(self, command: str, gen: int) -> str:
+        """A saved routine runs on this laptop; anything else, or a routine that fails, goes to the AI."""
+        steps = self.routines.find(command) if self.routines is not None else None
+        if steps and self.replay:
+            try:
+                self.replay(steps, lambda: gen == self.gen)
+                return "Done."
+            except Exception as e:  # the screen is not as it was: let the AI do it
+                log.warning(f"saved routine failed ({e}); asking the AI")
+        reply = self.agent.ask(command)
+        if gen == self.gen:
+            self.last_request, self.last_steps = self.current, list(getattr(self.agent, "steps", []))
+        return reply
+
     def _log_delay(self, what: str, ended_at: float | None = None) -> None:
         ended_at = self._ended_at if ended_at is None else ended_at
         if ended_at is not None:
@@ -188,7 +233,7 @@ class Daemon:
         ignored = False
         try:
             started = self.clock()
-            reply = self.agent.ask(command)
+            reply = self._answer(command, gen)
             since = "" if ended_at is None else f" ({self.clock() - ended_at:.1f}s since you stopped)"
             log.info(f"claude took {self.clock() - started:.1f}s{since}")
             if gen != self.gen:  # stopped or steered meanwhile
