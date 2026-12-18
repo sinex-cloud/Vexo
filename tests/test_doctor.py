@@ -60,3 +60,26 @@ def test_report_exit_code_follows_failures(capsys):
 def test_report_json_is_valid(capsys):
     doctor.report([doctor.Check("a", doctor.OK, "fine")], as_json=True)
     assert json.loads(capsys.readouterr().out)[0]["name"] == "a"
+
+
+def test_doctor_checks_the_openai_provider(monkeypatch):
+    monkeypatch.setitem(doctor.config.settings, "provider", "openai")
+    monkeypatch.setitem(doctor.config.settings, "openai_base_url", "https://openrouter.ai/api/v1")
+    monkeypatch.setitem(doctor.config.settings, "openai_model", "")
+    assert doctor._provider()[0].status == doctor.FAIL  # no model chosen
+    monkeypatch.setitem(doctor.config.settings, "openai_model", "some/model")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    missing = doctor._provider()[0]
+    assert missing.status == doctor.FAIL and "OPENAI_API_KEY" in missing.detail
+    monkeypatch.setenv("OPENAI_API_KEY", "secret-value")
+    found = doctor._provider()[0]
+    assert found.status == doctor.OK and "secret-value" not in str(found)  # the key is never printed
+    monkeypatch.setitem(doctor.config.settings, "openai_base_url", "http://localhost:11434/v1")
+    monkeypatch.delenv("OPENAI_API_KEY")
+    assert doctor._provider()[0].status == doctor.OK  # a local model needs no key
+
+
+def test_doctor_checks_claude_when_it_is_the_provider(monkeypatch):
+    monkeypatch.setitem(doctor.config.settings, "provider", "claude")
+    monkeypatch.setattr(doctor, "_which", lambda tool: None)
+    assert doctor._provider()[0].name == "claude"

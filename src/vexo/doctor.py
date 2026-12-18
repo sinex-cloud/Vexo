@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 from typing import NamedTuple
+from urllib.parse import urlparse
 
 from vexo import config
 from vexo.errors import PACKAGES
@@ -135,9 +136,27 @@ def _config() -> list[Check]:
     return [Check("config", WARN, problem, f"edit {config.CONFIG_FILE}") for problem in config.problems]
 
 
+def _openai() -> list[Check]:
+    model, env = config.settings["openai_model"], config.settings["openai_key_env"]
+    if not model:
+        return [Check("ai model", FAIL, "provider is openai but no model is chosen",
+                      "set openai_model in ~/.config/vexo/config.toml, for example openai_model = \"gpt-4o-mini\"")]
+    host = urlparse(config.settings["openai_base_url"]).hostname
+    if host in {"localhost", "127.0.0.1", "::1"}:
+        return [Check("ai model", OK, f"{model} on this machine ({host})")]  # no key needed
+    if not os.environ.get(env):
+        return [Check("ai model", FAIL, f"{model} at {host}, but ${env} is empty",
+                      f"export {env}=... before starting Vexo (the service reads it from its environment)")]
+    return [Check("ai model", OK, f"{model} at {host}, key found in ${env}")]
+
+
+def _provider() -> list[Check]:
+    return _openai() if config.settings["provider"] == "openai" else _claude()
+
+
 def check_all() -> list[Check]:
     checks = [_python()]
-    checks += _claude()
+    checks += _provider()
     checks += [_tool("grim", "screenshots"), _tool("wtype", "typing text"),
                _tool("pw-record", "the microphone"), _tool("wpctl", "volume"),
                _tool("notify-send", "desktop popups", required=False)]

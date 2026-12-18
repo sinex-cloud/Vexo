@@ -124,11 +124,31 @@ run at once.
     follow_up_threshold = 0.3  # voice check while awake
     popups = false           # also send replies as desktop popups (the V already shows them)
     show_heard = false       # a popup with what it heard after every command
+    provider = "claude"      # the AI model: "claude" (your Claude plan) or "openai" (see below)
     claude_model = "sonnet"
 
 A mistake in this file never stops Vexo: the bad line is skipped, a warning is
 logged, and `vexo config` and `vexo doctor` show it. Your own rules for Claude go in
 `~/.config/vexo/instructions.txt`, one per line.
+
+## Choose the AI model
+
+Claude through your Claude plan is the default and the only one tested on a real desktop. Any
+OpenAI-compatible service works too: OpenAI, OpenRouter (it has free models), Ollama and LM Studio
+(local), vLLM. **This adapter is new: so far it is tested only against a fake server, not yet against
+a real service.** Set it in `~/.config/vexo/config.toml`:
+
+    provider = "openai"
+    openai_base_url = "https://openrouter.ai/api/v1"   # Ollama: http://localhost:11434/v1
+    openai_model = "your/model-name"
+    openai_key_env = "OPENROUTER_API_KEY"               # the NAME of the variable that holds your key
+    openai_vision = true                                 # false for models that cannot read images
+
+The key is read from that environment variable and is never written to a file by Vexo. For the
+service, put it in the unit with `systemctl --user edit vexo` (`[Service]` then `Environment=...`).
+Models that cannot read screenshots, or that call tools badly, will click less accurately than Claude.
+`vexo doctor` checks the model and the key. Free models allow few requests (OpenRouter: 20 a minute,
+50 a day), enough to test, not to use all day.
 
 ## Check and debug
 
@@ -146,7 +166,7 @@ long Claude took. What you said is logged only with `--debug`.
   with `vexo run --record`: then every sentence goes to `~/.local/share/vexo/recordings/`
   (audio plus the text heard), only on this laptop. Delete the folder when done.
 - Fast commands stay local. Anything else sends its text, and screenshots when
-  needed, to Anthropic.
+  needed, to the AI model you chose (Anthropic by default).
 - Claude has no shell or file tools, but it could type into an open terminal.
 - "Ask before sending or deleting" is an instruction to Claude, not a guarantee.
 - The voice check covers every command except "stop", but a recording of you could

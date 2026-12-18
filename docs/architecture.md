@@ -10,7 +10,7 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
       -> wake phrase + voice check            wake.py       "Hey Vexo", then your voice print
       -> Daemon decides what to do            daemon.py     wake / sleep / ask / stop / steer
            |-- fast command, no model         fastlane.py   about 0.2 s, runs through desktop.py
-           '-- everything else -> the model   agent.py      Claude Code CLI, calls tools.py
+           '-- everything else -> the model   providers/     Claude CLI or any OpenAI-compatible API, both call tools.py
       -> what you see                         status.py     state file read by the overlay plugin
 
 `runner.py` is the loop that connects these. `cli.py` is the `vexo` command. `__main__.py` only calls `cli.main`.
@@ -26,7 +26,7 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `speech.py` | Speech to text, the noise filter, "is this sentence finished?", choosing GPU or CPU and the model. |
 | `audio.py` | Microphone frames, speech detection, recording to disk with `--record`, microphone level check. |
 | `fastlane.py` | Matches short commands ("scroll down", "workspace three", "open firefox") and runs them without a model. |
-| `agent.py` | One long-running Claude Code process; sends requests, reports each tool call, enforces timeouts. |
+| `providers/` | The AI models. `base.py` is the shared prompt and the `Provider` interface; `claude_cli.py` keeps one Claude Code process running (your Claude plan); `openai_compat.py` talks to any OpenAI-compatible API and runs the tools itself; `__init__.create()` picks one from the `provider` setting. |
 | `tools.py` | The MCP tools the model may call: screenshot, click, type, keys, windows, open app. |
 | `desktop.py` | Every call that looks at or controls the desktop (Hyprland, `ydotool`, `wtype`, `grim`, `wpctl`). |
 | `apps.py` | Finds apps by name from desktop entries. |
@@ -44,4 +44,4 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 - **A mistake never stops Vexo.** Bad config lines are skipped with a warning. A failed popup or overlay write is logged, not raised.
 - **What you say is private.** Spoken text is logged only with `vexo run --debug`; audio is saved only with `--record`.
 - **Ask before anything irreversible.** Today this is an instruction to the model; a check in code is planned (see the roadmap).
-- **Interfaces appear with the second implementation.** The model and desktop backends will become interfaces when a second one is added, not before.
+- **Interfaces appear with the second implementation.** The model interface (`providers/base.py`) exists since the second model was added. The desktop backend will become an interface when a second desktop is added, not before.
