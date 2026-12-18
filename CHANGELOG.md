@@ -3,6 +3,9 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Safety: pressing Return (or ctrl+j, ctrl+m) in a terminal, or typing a newline there, needs your yes, like closing a window does. Setting: `confirm_terminal_commands` (default on).
+- Safety: the closing-shortcut lock now holds whatever the order of the modifiers (`shift+ctrl+w` used to slip past it), and also covers `KP_Delete` and `ctrl+shift+Delete`.
+- Tool limits: at most 3 clicks, 50 scroll steps and 2000 typed characters per call.
 - Experimental Sway support: window and workspace control through `swaymsg`, chosen automatically (or set `compositor`). Tested against a real headless Sway, not yet on a real session. `vexo doctor` now reports which compositor it found and only warns when there is none.
 - `install.sh`: installs the `vexo` command with `uv tool install` and lists missing system tools (never uses sudo). Dry run tested; the real install from GitHub is not yet tested on a clean machine.
 - Short replies (3 words or fewer, such as "yes") get a softer voice check (`short_threshold`), because one word gives the voice model little to work on.

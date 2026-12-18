@@ -213,7 +213,8 @@ Free models allow few requests (OpenRouter: 20 a minute, 50 a day): enough to tr
 
 Audio is saved only if you start `vexo run --record` (in `~/.local/share/vexo/recordings/`, delete it when done). What you said is
 logged only with `--debug`. The AI has no shell and no file tools, but it can type into an open terminal, and text on the screen could
-try to trick it, so keep it away from anything you would not let a stranger type. Closing windows is locked in code (see the FAQ); other risky actions are not yet.
+try to trick it. Two things are locked in code (see the FAQ): closing and deleting, and running a command in a terminal. Other risky actions are not yet,
+so keep it away from anything you would not let a stranger type.
 
 ## What it runs on
 
@@ -252,7 +253,8 @@ Looking at the screen uses more of them than plain questions do.
 Hyprland is done and Sway is built but new. X11 is next, then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
 
 **Can it do something dangerous?** It can click and type like you can. Closing a window and the close and delete shortcuts (`ctrl+w`, `alt+F4`, `Delete` ...)
-are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it. Sending, paying and installing are not locked yet:
+are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it.
+The same goes for pressing Return in a terminal, so the AI can type a command but not run it without your yes (turn this off with `confirm_terminal_commands = false`). Sending, paying and installing are not locked yet:
 Vexo cannot tell from a click or a key what will be sent, so for those the AI is only told to ask first.
 
 ## Settings and troubleshooting
