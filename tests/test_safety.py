@@ -75,3 +75,29 @@ def test_stop_takes_the_yes_back():
     r.hear("yes")
     r.hear("stop")
     assert not safety.approval_file().exists()
+
+
+def test_a_yes_given_for_one_window_does_not_close_another():
+    safety.approve(window="0xaa")
+    assert safety.consume(window="0xbb") is False  # focus moved to another window in the meantime
+    assert safety.consume(window="0xaa") is False  # and the yes is gone: it must be asked again
+
+
+def test_a_yes_for_the_same_window_closes_it_once():
+    safety.approve(window="0xaa")
+    assert safety.consume(window="0xaa") is True
+    assert safety.consume(window="0xaa") is False
+
+
+def test_a_yes_without_a_known_window_still_works():
+    safety.approve(window="")  # hyprctl could not say which window was focused
+    assert safety.consume(window="0xbb") is True
+
+
+def test_close_window_refuses_when_the_focus_moved_since_the_yes(monkeypatch):
+    closed = []
+    monkeypatch.setattr(tools.desktop, "close_window", lambda: closed.append(1))
+    monkeypatch.setattr(tools.desktop, "active_address", lambda: "0xbb")
+    safety.approve(window="0xaa")
+    result = tools.close_window()
+    assert closed == [] and result.startswith("blocked") and "window" in result

@@ -94,6 +94,14 @@ def active_class() -> str:
     return json.loads(_run(["hyprctl", "activewindow", "-j"])).get("class", "")
 
 
+def active_address() -> str:
+    """The address of the focused window ("" if none or unknown)."""
+    try:
+        return json.loads(_run(["hyprctl", "activewindow", "-j"])).get("address", "")
+    except Exception:  # noqa: BLE001 - this only narrows a safety check, it must never break the caller
+        return ""
+
+
 def focus_window(address: str) -> None:
     if not re.fullmatch(r"0x[0-9a-fA-F]+", address):  # it ends up inside Lua code
         raise ValueError(f"bad window address: {address}")

@@ -23,25 +23,30 @@ def is_yes(text: str) -> bool:
     return bool(_YES.match(text.strip()))
 
 
-def approve(clock=time.time) -> None:
+def approve(clock=time.time, window: str = "") -> None:
+    """Records your yes. `window` is the focused window's address then: the yes is for that window only."""
     path = approval_file()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.write_text(json.dumps({"until": clock() + APPROVAL_SECONDS}))
+    path.write_text(json.dumps({"until": clock() + APPROVAL_SECONDS, "window": window}))
 
 
 def revoke() -> None:
     approval_file().unlink(missing_ok=True)
 
 
-def consume(clock=time.time) -> bool:
-    """Uses up the yes, if there is a fresh one. Returns whether the action may go ahead."""
+def consume(clock=time.time, window: str = "") -> bool:
+    """Uses up the yes, if there is a fresh one. Returns whether the action may go ahead.
+
+    `window` is the window focused now. A yes given while another window was focused is not good for this one
+    (focus follows the mouse, so it can move in the seconds between your yes and the action)."""
     path = approval_file()
     try:
-        until = json.loads(path.read_text())["until"]
-    except (OSError, ValueError, KeyError, TypeError):
+        saved = json.loads(path.read_text())
+        until, given_for = saved["until"], saved.get("window", "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return False
     path.unlink(missing_ok=True)
-    return clock() <= until
+    return clock() <= until and (not given_for or not window or given_for == window)
 
 
 def risky_keys(keys: str) -> bool:
@@ -51,5 +56,5 @@ def risky_keys(keys: str) -> bool:
 
 def blocked(action: str) -> str:
     """What the AI is told when it tries a risky action without a yes."""
-    return (f"blocked: {action} needs the user's yes first. Ask one yes/no question that ends in '?' and stop. "
-            "Only after they say yes, try again.")
+    return (f"blocked: {action} needs the user's yes first, given while that same window is focused. Ask one yes/no "
+            "question that ends in '?', naming the app and the window title, and stop. Only after they say yes, try again.")

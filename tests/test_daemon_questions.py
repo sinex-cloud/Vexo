@@ -91,3 +91,14 @@ def test_the_wait_for_an_answer_is_shorter_than_the_normal_window():
     r2 = DaemonRig("done", handled=False, submit=lambda f: f())
     r2.hear("Hey Vexo, find the video")
     assert r2.daemon.open_until == r2.now + 20
+
+
+def test_your_yes_is_recorded_for_the_window_that_is_focused_when_you_say_it(monkeypatch):
+    from vexo import desktop, safety
+
+    monkeypatch.setattr(desktop, "active_address", lambda: "0xaa")
+    r = DaemonRig("Close the Files window?")
+    r.hear("Hey Vexo, get rid of this window")
+    r.now = 2
+    r.hear("yes")
+    assert safety.consume(window="0xbb") is False  # recorded for 0xaa, so it does not close 0xbb
