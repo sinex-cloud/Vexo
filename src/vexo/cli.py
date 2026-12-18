@@ -120,6 +120,33 @@ def cmd_wake() -> None:
     _tell_running(signal.SIGUSR2)
 
 
+def cmd_status() -> None:
+    """Is Vexo running, what is it doing, and what did it last say."""
+    import json
+    import time
+
+    from vexo import status
+    from vexo.config import settings
+
+    try:
+        os.kill(int(status.pid_file().read_text()), 0)  # signal 0 only asks whether the process exists
+    except (OSError, ValueError):
+        sys.exit("vexo: not running")
+    try:
+        state = json.loads(status.state_file().read_text())
+    except (OSError, ValueError):
+        state = {}
+    now = time.time()
+    line = f"vexo: running, {state.get('mode', 'unknown')}"
+    if state.get("mode") in ("listening", "asking") and state.get("until", 0) > now:
+        line += f", awake for {state['until'] - now:.0f} more seconds"
+    print(line)
+    if state.get("text") and state.get("text_until", 0) > now:
+        print(f"last said: {state['text']}")
+    model = settings["claude_model"] if settings["provider"] == "claude" else settings["openai_model"]
+    print(f"provider: {settings['provider']} ({model})")
+
+
 def _version() -> str:
     from importlib.metadata import PackageNotFoundError, version
 
@@ -142,6 +169,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("enroll", help="record your voice for the voice check")
     sub.add_parser("stop", help="tell the running Vexo to stop and sleep (bind it to a key)")
     sub.add_parser("wake", help="make the running Vexo listen now, without the wake phrase (bind it to a key)")
+    sub.add_parser("status", help="show whether Vexo is running and what it is doing")
     sub.add_parser("mic", help="check the microphone level for 5 seconds")
     doc = sub.add_parser("doctor", help="check that everything Vexo needs is installed and working")
     doc.add_argument("--json", action="store_true", help="print the results as JSON")
@@ -193,6 +221,8 @@ def main(argv: list[str] | None = None) -> None:
         cmd_stop()
     elif args.cmd == "wake":
         cmd_wake()
+    elif args.cmd == "status":
+        cmd_status()
     elif args.cmd == "mic":
         cmd_mic()
     elif args.cmd == "enroll":

@@ -128,7 +128,7 @@ Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. With the overlay
 <details>
 <summary><b>Keys for stop and wake</b></summary>
 
-`vexo stop` makes the running Vexo stop and sleep, like saying "stop". `vexo wake` makes it listen right now without the wake phrase
+`vexo status` shows whether Vexo is running and what it is doing. `vexo stop` makes the running Vexo stop and sleep, like saying "stop". `vexo wake` makes it listen right now without the wake phrase
 (handy in a noisy room); your voice is still checked. Bind them in `~/.config/hypr/bindings.lua`:
 
 ```lua

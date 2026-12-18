@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- `vexo status` shows whether Vexo is running, what it is doing, what it last said and which AI it uses.
 - Click marker: with the Omarchy overlay, a ring shrinks onto the spot where the AI is about to click, so you can see what it is doing. It shows for 0.15 s before the pointer jumps there. Turn it off with `show_marker = false`. After updating, restart the shell once (`omarchy-restart-shell`) so it loads the new overlay.
 - `./install.sh --gpu` installs the NVIDIA libraries too (about 2 GB); without it speech runs on the CPU. The install from GitHub and the first-run model download were run for real from a clean folder.
 - New local commands (no AI, no tokens): "zoom in", "zoom out", "reset zoom", "volume 40", "switch to Firefox" (focuses an open app, never launches one), "take a screenshot", and instant answers to "what time is it", "what's the date" and "battery level".

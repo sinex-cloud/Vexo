@@ -1,5 +1,7 @@
 """Each `vexo` subcommand reaches the code it names, and the small commands print what they should."""
 
+import os
+
 import numpy as np
 import pytest
 
@@ -157,3 +159,21 @@ def test_say_dry_run_of_your_own_command_shows_the_program(monkeypatch, capsys):
     monkeypatch.setattr(fastlane, "execute", lambda action: pytest.fail("a dry run must not run anything"))
     cli.main(["say", "--dry-run", "lock", "the", "screen"])
     assert capsys.readouterr().out.strip() == "would run: custom lock the screen (loginctl lock-session)"
+
+
+def test_status_says_when_vexo_is_not_running(capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.cmd_status()
+    assert "not running" in str(e.value)
+
+
+def test_status_shows_the_mode_and_what_it_last_said(capsys):
+    from vexo import status
+
+    status.pid_file().parent.mkdir(parents=True, exist_ok=True)
+    status.pid_file().write_text(str(os.getpid()))  # a process that is certainly alive
+    status.write("listening", left=12)
+    status.say("Opened Files.", 5)
+    cli.cmd_status()
+    out = capsys.readouterr().out
+    assert "running" in out and "listening" in out and "Opened Files." in out and "provider" in out
