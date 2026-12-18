@@ -67,3 +67,16 @@ def test_a_damaged_file_means_no_routines_not_a_crash(tmp_path, content):
 
 def test_normalize():
     assert normalize("  Morning, SET-up!! ") == "morning set up"
+
+
+def test_a_window_address_is_saved_as_the_app_it_belongs_to():
+    from vexo.learn import store
+
+    """Addresses change every time a window opens; the app (class) does not."""
+    steps = [{"tool": "focus_window", "args": {"address": "0xab"}}, {"tool": "press_keys", "args": {"keys": "ctrl+t"}},
+             {"tool": "focus_window", "args": {"address": "0xgone"}}]
+    named = store.with_app_names(steps, [{"address": "0xab", "class": "brave-browser"}])
+    assert named[0] == {"tool": "focus_app", "args": {"app": "brave-browser"}}
+    assert named[1] == steps[1] and named[2] == steps[2]  # an address nobody knows stays as it is
+    assert store.steps_to_save(named[:2]) == (named[:2], "")
+    assert "address" in store.steps_to_save(named[2:])[1]

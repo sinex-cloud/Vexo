@@ -8,7 +8,7 @@ from typing import NamedTuple
 
 from vexo import desktop, fastlane, safety
 from vexo.config import settings
-from vexo.learn.store import action_steps, steps_to_save
+from vexo.learn.store import action_steps, steps_to_save, with_app_names
 from vexo.log import log
 from vexo.wake import strip_wake
 
@@ -228,6 +228,10 @@ class Daemon:
     def _record(self, request: str, steps: list) -> None:
         """Keeps what was just done, for a later "remember that as ..."."""
         now = self.clock()
+        try:  # windows are known by an address that changes every time; the app they belong to stays
+            steps = with_app_names(list(steps), desktop.windows()) if any(s["tool"] == "focus_window" for s in steps) else steps
+        except Exception:  # noqa: BLE001 - without the window list the step is simply not remembered
+            pass
         self.history = [h for h in self.history if now - h[0] <= HISTORY_SECONDS][-20:]
         self.history.append((now, request, list(steps)))
 

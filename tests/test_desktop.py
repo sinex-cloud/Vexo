@@ -132,3 +132,19 @@ def test_popups_carry_the_logo(monkeypatch):
     desktop.notify("hi")
     icon = calls[0][calls[0].index("-i") + 1]
     assert icon.endswith("vexo.svg") and desktop.ICON.exists()
+
+
+def test_focus_app_focuses_the_most_recent_window_of_that_app(monkeypatch):
+    monkeypatch.setattr(desktop, "windows", lambda: [
+        {"address": "0x1", "class": "firefox", "focusHistoryID": 3},
+        {"address": "0x2", "class": "Firefox", "focusHistoryID": 1},
+        {"address": "0x3", "class": "kitty", "focusHistoryID": 0}])
+    focused = []
+    monkeypatch.setattr(desktop, "focus_window", focused.append)
+    assert desktop.focus_app("firefox") is True and focused == ["0x2"]
+
+
+def test_focus_app_says_when_the_app_has_no_window(monkeypatch):
+    monkeypatch.setattr(desktop, "windows", lambda: [{"address": "0x3", "class": "kitty", "focusHistoryID": 0}])
+    monkeypatch.setattr(desktop, "focus_window", lambda a: pytest.fail("nothing to focus"))
+    assert desktop.focus_app("firefox") is False

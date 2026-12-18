@@ -173,7 +173,7 @@ You:   Hey Vexo, notes mode                                                 (fro
 
 "Remember that" saves the last thing you asked. "Remember all of this as work mode" saves everything from the last 15 minutes, fast commands and AI tasks together, in order. Say it your own way: "can you remember this as a test routine" works too.
 
-What can be remembered: opening apps, switching and moving workspaces, fullscreen, keys, fixed text, scrolling.
+What can be remembered: opening apps, switching to an app's window (it remembers the app, not the window), switching and moving workspaces, fullscreen, keys, fixed text, scrolling.
 What cannot: clicks (screen positions change), anything that closes or deletes, and tasks that depend on what is on screen,
 such as "reply to the last email". Say what it could not remember and why. `vexo routines` lists them, `vexo routines --forget "notes mode"` removes one.
 Saved in `~/.local/share/vexo/routines.json`. Tested on a real desktop for a two-step routine; the "all of this" mode is new and tested with fakes.

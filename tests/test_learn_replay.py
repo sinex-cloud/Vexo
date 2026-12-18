@@ -58,3 +58,12 @@ def test_a_saved_step_with_a_workspace_that_does_not_exist_fails_so_the_ai_takes
     with pytest.raises(RuntimeError, match="workspace 99999 does not exist"):
         replay.run([{"tool": "focus_workspace", "args": {"number": 99999}}], sleep=lambda s: None)
     assert moved == []
+
+
+def test_replay_focuses_the_app_or_fails_so_the_ai_takes_over(monkeypatch):
+    seen = []
+    monkeypatch.setattr(desktop, "focus_app", lambda app: seen.append(app) or app == "firefox")
+    replay.run([{"tool": "focus_app", "args": {"app": "firefox"}}], sleep=lambda s: None)
+    assert seen == ["firefox"]
+    with pytest.raises(RuntimeError, match="no brave window"):
+        replay.run([{"tool": "focus_app", "args": {"app": "brave"}}], sleep=lambda s: None)

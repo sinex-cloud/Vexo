@@ -158,3 +158,18 @@ def test_one_step_that_cannot_be_remembered_says_which(tmp_path):
     r.now = 4
     r.hear("remember all of this as loud")
     assert "volume" in r.notes[-1] and r.daemon.routines.all() == []
+
+
+def test_a_task_that_switched_windows_by_address_is_remembered_by_app(tmp_path, monkeypatch):
+    """The AI focuses windows by address, which changes every time. The routine keeps the app instead."""
+    from vexo import desktop
+
+    monkeypatch.setattr(desktop, "windows", lambda: [{"address": "0xab", "class": "brave-browser"}])
+    r = DaemonRig("Switched.", handled=False)
+    r.agent.steps = [{"tool": "focus_window", "args": {"address": "0xab"}}, {"tool": "press_keys", "args": {"keys": "ctrl+t"}}]
+    r.daemon.routines = Routines(tmp_path / "r.json")
+    r.hear("Hey Vexo, go to my browser and open a tab")
+    r.now = 1
+    r.hear("remember that as browser tab")
+    assert r.daemon.routines.all()[0]["steps"] == [{"tool": "focus_app", "args": {"app": "brave-browser"}},
+                                                   {"tool": "press_keys", "args": {"keys": "ctrl+t"}}]

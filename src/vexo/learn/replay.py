@@ -16,8 +16,14 @@ def _workspace(a: dict) -> int:
     return number
 
 
+def _focus_app(a: dict) -> None:
+    if not desktop.focus_app(a["app"]):
+        raise RuntimeError(f"no {a['app']} window")
+
+
 def _steps() -> dict[str, Callable]:
     return {
+        "focus_app": _focus_app,
         "open_app": lambda a: desktop.open_app(a["name"]),
         "focus_workspace": lambda a: desktop.focus_workspace(_workspace(a)),
         "move_window_to_workspace": lambda a: desktop.move_to_workspace(_workspace(a)),

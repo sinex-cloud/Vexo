@@ -13,10 +13,14 @@ from vexo import safety
 from vexo.config import DATA_DIR
 
 ROUTINES_FILE = DATA_DIR / "routines.json"
-REPLAYABLE = {"open_app", "focus_workspace", "move_window_to_workspace", "fullscreen", "press_keys", "type_text", "scroll"}
+REPLAYABLE = {
+    "open_app", "focus_app", "focus_workspace", "move_window_to_workspace", "fullscreen", "press_keys", "type_text", "scroll",
+}
 LOOKING = {"screenshot", "list_windows"}  # only for the AI's eyes: nothing to replay
-_UNSTABLE = {"click": "clicks", "focus_window": "switching to a window by its address", "close_window": "closing windows",
-             "close": "closing windows", "close_app": "closing apps"}
+_UNSTABLE = {
+    "click": "clicks", "focus_window": "switching to a window by its address", "close_window": "closing windows",
+    "close": "closing windows", "close_app": "closing apps",
+}
 _FAST_LANE = {  # a fast command -> the tool step that does the same thing
     "workspace": ("focus_workspace", lambda a: {"number": int(a)}),
     "move": ("move_window_to_workspace", lambda a: {"number": int(a)}),
@@ -32,6 +36,14 @@ SIMILAR = 0.9  # how alike two sentences must be, for a phrase of two words or m
 
 def normalize(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
+
+
+def with_app_names(steps: list[dict], windows: list[dict]) -> list[dict]:
+    """A step that focuses a window by address becomes one that focuses the app: the address is gone next time.
+    An address that no window has stays as it is, and steps_to_save then says it cannot be remembered."""
+    app_of = {w["address"]: w["class"] for w in windows if w.get("address") and w.get("class")}
+    return [{"tool": "focus_app", "args": {"app": app_of[s["args"]["address"]]}}
+            if s["tool"] == "focus_window" and s["args"].get("address") in app_of else s for s in steps]
 
 
 def action_steps(action) -> list[dict]:
