@@ -10,7 +10,7 @@ import sys
 from typing import NamedTuple
 from urllib.parse import urlparse
 
-from vexo import config
+from vexo import compositor, config
 from vexo.errors import PACKAGES
 
 OK, WARN, FAIL = "ok", "warn", "fail"
@@ -73,17 +73,22 @@ def _input() -> list[Check]:
     return checks
 
 
-def _hyprland() -> list[Check]:
-    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return [Check("hyprland", FAIL, "not running here, or not inside a Hyprland session",
-                      "start Vexo from your Hyprland session (the systemd user service does this)")]
-    if not _which("hyprctl"):
-        return [_tool("hyprctl", "window control")]
+def _compositor() -> list[Check]:
+    name = compositor.detect()
+    if name is None:
+        return [Check("compositor", WARN, "no Hyprland or Sway session found, so window and workspace commands are off",
+                      "start Vexo from a Hyprland or Sway session (the systemd user service does this)")]
+    tool = {"hyprland": "hyprctl", "sway": "swaymsg"}[name]
+    if not _which(tool):
+        return [_tool(tool, "window control")]
     try:
-        version = json.loads(_run(["hyprctl", "version", "-j"]).stdout).get("tag", "unknown")
+        if name == "hyprland":
+            version = json.loads(_run(["hyprctl", "version", "-j"]).stdout).get("tag", "unknown")
+        else:
+            version = json.loads(_run(["swaymsg", "-r", "-t", "get_version"]).stdout).get("human_readable", "unknown")
     except (ValueError, OSError, subprocess.SubprocessError):
-        return [Check("hyprland", WARN, "running, but its version could not be read")]
-    return [Check("hyprland", OK, f"running ({version})")]
+        return [Check("compositor", WARN, f"{name} is there, but its version could not be read")]
+    return [Check("compositor", OK, f"{name}, {version}")]
 
 
 def _models() -> list[Check]:
@@ -163,7 +168,7 @@ def check_all() -> list[Check]:
     checks += [_tool("grim", "screenshots"), _tool("wtype", "typing text"),
                _tool("pw-record", "the microphone"), _tool("wpctl", "volume"),
                _tool("notify-send", "desktop popups", required=False)]
-    checks += _input() + _hyprland() + _models() + _overlay() + _system() + _config()
+    checks += _input() + _compositor() + _models() + _overlay() + _system() + _config()
     return checks
 
 

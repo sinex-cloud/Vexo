@@ -38,11 +38,6 @@ def test_doctor_unreadable_login_state_is_a_warning(monkeypatch):
     assert doctor._claude()[0].status == doctor.WARN
 
 
-def test_doctor_hyprland_outside_a_session_fails(monkeypatch):
-    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
-    assert doctor._hyprland()[0].status == doctor.FAIL
-
-
 def test_doctor_python_version_is_checked():
     assert doctor._python().status in (doctor.OK, doctor.FAIL)
     assert (doctor._python().status == doctor.OK) == ((3, 12) <= sys.version_info[:2] < (3, 14))
@@ -102,16 +97,14 @@ def test_ydotool_needs_its_daemon_and_uinput(monkeypatch):
 
 
 def test_hyprland_checks(monkeypatch):
-    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
-    assert doctor._hyprland()[0].status == doctor.FAIL
-    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "x")
+    monkeypatch.setattr(doctor.compositor, "detect", lambda: "hyprland")
     monkeypatch.setattr(doctor, "_which", lambda tool: None)
-    assert doctor._hyprland()[0].name == "hyprctl" and doctor._hyprland()[0].status == doctor.FAIL
+    assert doctor._compositor()[0].name == "hyprctl" and doctor._compositor()[0].status == doctor.FAIL
     monkeypatch.setattr(doctor, "_which", lambda tool: "/usr/bin/hyprctl")
     monkeypatch.setattr(doctor, "_run", done('{"tag": "v0.57.2"}'))
-    assert "v0.57.2" in doctor._hyprland()[0].detail
+    assert "v0.57.2" in doctor._compositor()[0].detail
     monkeypatch.setattr(doctor, "_run", done("not json"))
-    assert doctor._hyprland()[0].status == doctor.WARN
+    assert doctor._compositor()[0].status == doctor.WARN
 
 
 def test_models_are_warnings_with_a_fix_not_failures(monkeypatch, tmp_path):
@@ -150,3 +143,29 @@ def test_overlay_and_config_messages(monkeypatch):
     assert missing.status == doctor.WARN and "install-overlay" in missing.fix
     monkeypatch.setattr(doctor.config, "problems", ["unknown setting 'wak'"])
     assert doctor._config()[0].status == doctor.WARN and "wak" in doctor._config()[0].detail
+
+
+def test_doctor_reports_the_detected_compositor_and_its_version(monkeypatch):
+    monkeypatch.setattr(doctor.compositor, "detect", lambda: "sway")
+    monkeypatch.setattr(doctor, "_which", lambda tool: "/usr/bin/swaymsg")
+    monkeypatch.setattr(doctor, "_run", done('{"human_readable": "sway version 1.10"}'))
+    [check] = doctor._compositor()
+    assert check.status == doctor.OK and "sway" in check.detail and "1.10" in check.detail
+
+
+def test_doctor_without_a_supported_compositor_warns_and_does_not_fail(monkeypatch):
+    monkeypatch.setattr(doctor.compositor, "detect", lambda: None)
+    [check] = doctor._compositor()
+    assert check.status == doctor.WARN and "window" in check.detail
+
+
+def test_doctor_a_compositor_that_will_not_answer_is_a_warning(monkeypatch):
+    monkeypatch.setattr(doctor.compositor, "detect", lambda: "hyprland")
+    monkeypatch.setattr(doctor, "_which", lambda tool: "/usr/bin/hyprctl")
+
+    def broken(argv, timeout=10):
+        raise OSError("gone")
+
+    monkeypatch.setattr(doctor, "_run", broken)
+    [check] = doctor._compositor()
+    assert check.status == doctor.WARN
