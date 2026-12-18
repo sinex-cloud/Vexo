@@ -186,7 +186,7 @@ will click less accurately than Claude. Free models allow few requests (OpenRout
 
 Audio is saved only if you start `vexo run --record` (in `~/.local/share/vexo/recordings/`, delete it when done). What you said is
 logged only with `--debug`. The AI has no shell and no file tools, but it can type into an open terminal, and text on the screen could
-try to trick it, so keep it away from anything you would not let a stranger type. A check in code before irreversible actions is on the roadmap.
+try to trick it, so keep it away from anything you would not let a stranger type. Closing windows is locked in code (see the FAQ); other risky actions are not yet.
 
 ## What it runs on
 
@@ -202,7 +202,8 @@ try to trick it, so keep it away from anything you would not let a stranger type
 - [x] Claude and OpenAI-compatible AIs, `vexo doctor`, validated settings
 - [ ] **Vexo learns**: save a task you did once, then replay it locally with no AI and no cost
 - [ ] `vexo setup` wizard, install script, AUR package
-- [ ] Safety gate in code (confirmation before irreversible actions), dry-run mode
+- [x] A lock in code on closing windows and on close and delete shortcuts
+- [ ] More locks (sending, paying), a dry-run mode that only says what it would do
 - [ ] Codex, Copilot and Gemini adapters
 - [ ] Sway and X11, then GNOME and KDE
 - [ ] A real demo video
@@ -220,8 +221,9 @@ Looking at the screen uses more of them than plain questions do.
 **Why only Hyprland?** Moving windows and workspaces is different on every Wayland desktop, and so far there is one backend. Sway and X11 are next,
 then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
 
-**Can it do something dangerous?** It can click and type like you can. It is told to ask first before sending, deleting, paying or closing unsaved work,
-but that is an instruction to the AI today, not a lock. A check in code is on the roadmap.
+**Can it do something dangerous?** It can click and type like you can. Closing a window and the close and delete shortcuts (`ctrl+w`, `alt+F4`, `Delete` ...)
+are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action. Sending, paying and installing are not locked yet:
+Vexo cannot tell from a click or a key what will be sent, so for those the AI is only told to ask first.
 
 ## Settings and troubleshooting
 

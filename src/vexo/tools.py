@@ -4,7 +4,7 @@ import time
 
 from mcp.server.mcpserver import Image, MCPServer
 
-from vexo import desktop
+from vexo import desktop, safety
 
 server = MCPServer("vexo")
 SETTLE = 0.4  # seconds for the screen to react before it is photographed
@@ -47,7 +47,10 @@ def type_text(text: str) -> list:
 @server.tool()
 def press_keys(keys: str) -> list:
     """Press a key or app shortcut, for example Return, ctrl+l, ctrl+shift+t. Returns the screen afterwards.
-    Desktop (super) shortcuts do not work: use the window and workspace tools."""
+    Desktop (super) shortcuts do not work: use the window and workspace tools.
+    Shortcuts that close or delete need the user's yes first."""
+    if safety.risky_keys(keys) and not safety.consume():
+        return [safety.blocked(f"pressing {keys}")]
     desktop.press(keys)
     return _then_look("pressed")
 
@@ -82,7 +85,9 @@ def move_window_to_workspace(number: int) -> str:
 
 @server.tool()
 def close_window() -> str:
-    """Close the focused window. Ask first if work may be unsaved."""
+    """Close the focused window. Needs the user's yes first."""
+    if not safety.consume():
+        return safety.blocked("closing the window")
     desktop.close_window()
     return "closed"
 

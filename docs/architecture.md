@@ -27,6 +27,7 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `audio.py` | Microphone frames, speech detection, recording to disk with `--record`, microphone level check. |
 | `fastlane.py` | Matches short commands ("scroll down", "workspace three", "open firefox") and runs them without a model. |
 | `providers/` | The AI models. `base.py` is the shared prompt and the `Provider` interface; `claude_cli.py` keeps one Claude Code process running (your Claude plan); `openai_compat.py` talks to any OpenAI-compatible API and runs the tools itself; `__init__.create()` picks one from the `provider` setting. |
+| `safety.py` | The lock on irreversible actions: the Daemon records your yes, the tools take it back out once to allow one close or delete. |
 | `tools.py` | The MCP tools the model may call: screenshot, click, type, keys, windows, open app. |
 | `desktop.py` | Every call that looks at or controls the desktop (Hyprland, `ydotool`, `wtype`, `grim`, `wpctl`). |
 | `apps.py` | Finds apps by name from desktop entries. |
@@ -43,5 +44,5 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 - **Local first.** Speech to text, the wake phrase, the voice check and fast commands run on your machine. Only requests that need a model leave it, and only to the model you chose.
 - **A mistake never stops Vexo.** Bad config lines are skipped with a warning. A failed popup or overlay write is logged, not raised.
 - **What you say is private.** Spoken text is logged only with `vexo run --debug`; audio is saved only with `--record`.
-- **Ask before anything irreversible.** Today this is an instruction to the model; a check in code is planned (see the roadmap).
+- **Ask before anything irreversible.** Closing a window and close or delete shortcuts are locked in code (`safety.py`): the tool refuses until you said yes to a question. Other risky actions (sending, paying) still rely on the model's instructions.
 - **Interfaces appear with the second implementation.** The model interface (`providers/base.py`) exists since the second model was added. The desktop backend will become an interface when a second desktop is added, not before.

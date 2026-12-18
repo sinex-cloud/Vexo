@@ -5,7 +5,7 @@ import threading
 import time
 from collections.abc import Callable
 
-from vexo import desktop, fastlane
+from vexo import desktop, fastlane, safety
 from vexo.config import settings
 from vexo.log import log
 from vexo.wake import strip_wake
@@ -135,6 +135,7 @@ class Daemon:
         self.pending = False
         self.open_until = float("-inf")
         self.agent.stop()
+        safety.revoke()
         self.note("Stopped")
 
     def stop_now(self) -> None:
@@ -166,6 +167,8 @@ class Daemon:
             except Exception as e:  # a failed command must not end the service
                 self.notify(f"That failed: {e}")
                 return
+        if self.pending and safety.is_yes(command):  # the one thing that unlocks an irreversible action
+            safety.approve()
         asked = command
         if self.busy:  # steering: drop the old request, but tell Claude what it was
             asked = f'You were working on "{self.current}". The user interrupted and now says: {command}'
