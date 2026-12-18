@@ -300,7 +300,7 @@ compositor = "auto"      # or "hyprland" or "sway", if the automatic choice is w
 ```
 
 A mistake in this file never stops Vexo: the bad line is skipped, a warning is logged, and `vexo config` and `vexo doctor` show it.
-Your own rules for the AI go in `~/.config/vexo/instructions.txt` (up to 2000 characters), for example "My browser is Zen."
+Your own rules for the AI go in `~/.config/vexo/instructions.txt` (up to 2000 characters, and not writable by other users), for example "My browser is Zen."
 </details>
 
 <details>

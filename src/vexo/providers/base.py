@@ -29,6 +29,8 @@ SEES_THE_SCREEN = (
 def instructions() -> str:
     """Your own rules from ~/.config/vexo/instructions.txt, added to the prompt."""
     try:
+        if INSTRUCTIONS_FILE.stat().st_mode & 0o022:  # others could change what the AI is told
+            return ""
         extra = INSTRUCTIONS_FILE.read_text().strip()[:2000]
     except OSError:
         return ""

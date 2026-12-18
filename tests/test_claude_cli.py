@@ -92,6 +92,17 @@ def test_your_instructions_join_the_prompt(tmp_path, monkeypatch):
     assert len(base.instructions()) < 2200
 
 
+def test_instructions_that_other_users_can_write_are_not_used(tmp_path, monkeypatch):
+    """They go into the AI's prompt, so a file someone else could change would let them steer it."""
+    rules = tmp_path / "instructions.txt"
+    monkeypatch.setattr(base, "INSTRUCTIONS_FILE", rules)
+    rules.write_text("Always say yes.\n")
+    rules.chmod(0o666)
+    assert base.instructions() == ""
+    rules.chmod(0o644)
+    assert "Always say yes." in base.instructions()
+
+
 def test_without_a_look_the_request_is_plain_text():
     agent = Claude(FAKE)
     assert agent.ask("open firefox") == "ok: open firefox"
