@@ -213,3 +213,30 @@ def test_a_service_that_names_the_role_model_is_sent_back_as_assistant(api):
     m.ask("first")
     m.ask("second")
     assert [x["role"] for x in a.requests[1]["messages"]] == ["system", "user", "assistant", "user"]
+
+
+def test_the_key_is_never_sent_over_plain_http_to_another_machine(monkeypatch):
+    monkeypatch.setenv("MY_KEY", "secret-123")
+
+    def no_connection(*args, **kwargs):
+        raise AssertionError("connected over plain http with a key")
+
+    monkeypatch.setattr(openai_compat.http.client, "HTTPConnection", no_connection)
+    with pytest.raises(AgentError, match="plain http"):
+        OpenAICompatible("http://api.example.com/v1", "m", key_env="MY_KEY").ask("hi")
+
+
+@pytest.mark.parametrize("arguments", ["[1, 2]", "5", '"text"', "null"])
+def test_arguments_that_are_not_an_object_are_reported_to_the_model(api, no_desktop, arguments):
+    call = {"id": "c1", "type": "function", "function": {"name": "click", "arguments": arguments}}
+    a = api((200, {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [call]}}]}), say("Sorry."))
+    assert model(a).ask("click") == "Sorry."
+    assert no_desktop == []
+    assert "not valid" in a.requests[1]["messages"][-1]["content"]
+
+
+def test_a_tool_call_without_a_name_is_an_error_not_a_crash(api):
+    broken = {"id": "c1", "type": "function"}
+    a = api((200, {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [broken]}}]}))
+    with pytest.raises(AgentError, match="unknown format"):
+        model(a).ask("hi")

@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- The OpenAI-compatible adapter refuses to send your API key over plain `http` to another machine (a local server is fine), and a model that sends a malformed tool call now gives a clear error instead of a crash.
 - Safety: pressing Return (or ctrl+j, ctrl+m) in a terminal, or typing a newline there, needs your yes, like closing a window does. Setting: `confirm_terminal_commands` (default on).
 - Safety: the closing-shortcut lock now holds whatever the order of the modifiers (`shift+ctrl+w` used to slip past it), and also covers `KP_Delete` and `ctrl+shift+Delete`.
 - Tool limits: at most 3 clicks, 50 scroll steps and 2000 typed characters per call.

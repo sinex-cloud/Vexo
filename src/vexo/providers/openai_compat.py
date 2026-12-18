@@ -78,6 +78,8 @@ class OpenAICompatible:
 
     def _post(self, body: dict) -> dict:
         parts = urlparse(self.url)
+        if self._key() and parts.scheme != "https" and not self._local():
+            raise AgentError(f"refusing to send your API key over plain http to {parts.hostname}: use an https address")
         connect = http.client.HTTPSConnection if parts.scheme == "https" else http.client.HTTPConnection
         conn = connect(parts.hostname, parts.port, timeout=self.timeout)
         headers = {"Content-Type": "application/json"}
@@ -166,17 +168,21 @@ class OpenAICompatible:
                 return answer
             screens = []
             for request in requests:
-                name = request["function"]["name"]
                 try:
+                    name, call_id = request["function"]["name"], request["id"]
                     args = json.loads(request["function"].get("arguments") or "{}")
+                except (KeyError, TypeError) as e:
+                    raise AgentError("the service sent an answer in an unknown format") from e
                 except ValueError:
+                    args = None
+                if not isinstance(args, dict):
                     args = None
                 if args is not None:
                     self.steps.append({"tool": name, "args": args})
                 if self.on_step:
                     self.on_step(step_text(name, args or {}))
                 result, images = ("error: the arguments were not valid JSON", []) if args is None else _run_tool(name, args)
-                messages.append({"role": "tool", "tool_call_id": request["id"], "content": result})
+                messages.append({"role": "tool", "tool_call_id": call_id, "content": result})
                 screens += images
             if screens and self.vision:  # a tool message cannot hold an image, so the screen follows as a user message
                 messages.append({"role": "user", "content": _with_image("The screen after your action.", screens[-1])})
