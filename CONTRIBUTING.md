@@ -4,7 +4,7 @@ Thanks for helping. Vexo is small on purpose: keep changes minimal and tested.
 
 ## Set up
 
-    git clone <your fork> && cd vexo-assistant
+    git clone <your fork> && cd Vexo
     uv sync
     uv run pytest -q
 

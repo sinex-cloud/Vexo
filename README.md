@@ -1,189 +1,268 @@
-<p align="center"><img src="src/vexo/assets/vexo.svg" width="72" alt=""></p>
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Vexo: talk to your Linux desktop, hands-free. An illustration of the overlay: a V of sound bars that listens, works and answers." width="100%">
+</p>
 
-# Vexo
+<p align="center">
+  <a href="https://github.com/sinex-cloud/Vexo/actions/workflows/ci.yml"><img src="https://github.com/sinex-cloud/Vexo/actions/workflows/ci.yml/badge.svg" alt="tests"></a>
+  <img src="https://img.shields.io/badge/license-MIT-8a6bff" alt="MIT license">
+  <img src="https://img.shields.io/badge/python-3.12%20%7C%203.13-35e0d0" alt="Python 3.12 and 3.13">
+  <img src="https://img.shields.io/badge/Hyprland-Wayland-ff6f91" alt="Hyprland on Wayland">
+  <img src="https://img.shields.io/badge/status-early%20development-ffd166" alt="early development">
+</p>
 
-Voice control for an Omarchy (Hyprland) laptop. Say "Hey Vexo" or just "Vexo", then a command.
-Common commands run at once. Everything else goes to Claude, which can see the
-screen and use the mouse and keyboard.
+<p align="center">
+  <a href="#quick-start"><b>Quick start</b></a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#what-you-can-say">What you can say</a> ·
+  <a href="#choose-your-ai">Choose your AI</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
-> **Early development.** Vexo works on the author's Hyprland laptop. It has not been tested
-> elsewhere yet, the install steps will change, and some features described below are
-> still being built. Not ready for everyday use. Bug reports and testers are welcome.
+<p align="center">
+  Say <b>"Hey Vexo"</b>, then what you want. Simple things happen at once on your laptop.<br>
+  Everything else goes to an AI that can <b>see your screen</b> and use the mouse and keyboard.
+</p>
 
-## Setup
+> [!NOTE]
+> **Early development.** Vexo works on the author's Hyprland laptop. It has not been tested anywhere else yet, the install
+> steps will change, and some things below are still being built (see the [roadmap](#roadmap)). Bug reports and testers are very welcome.
 
-Needs `uv`, Claude Code (signed in), `grim`, `wtype`, and `ydotool`:
+## Why Vexo
 
-    sudo pacman -S ydotool
-    echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/60-uinput.rules
-    echo uinput | sudo tee /etc/modules-load.d/uinput.conf
-    sudo modprobe uinput && sudo udevadm control --reload && sudo udevadm trigger /dev/uinput
-    systemctl --user enable --now ydotool.service
+|  |  |  |
+|---|---|---|
+| ⚡ **Instant basics**<br>"Workspace three", "volume up", "new tab", "scroll down" run in about 0.2 s. No AI, no waiting, no cost. | 🔐 **Only your voice wakes it**<br>A voice check (on your laptop) ignores the TV, the call and the person next to you. | 🧠 **Your choice of AI**<br>Claude through your Claude plan, or any OpenAI-compatible service: OpenAI, OpenRouter, Ollama, LM Studio. |
+| 👀 **It sees and acts**<br>For anything else it looks at the screen, then clicks, types and switches windows for you. | 🗣️ **Steer it while it works**<br>Say "Hey Vexo, no, do it differently" and the new request replaces the old one. | 🛡️ **Speech stays home**<br>Your audio is turned into text on your laptop. Only text for the AI leaves it. No telemetry. |
 
-The udev rule lets any program in the `input` group simulate input. Your user
-must be in that group.
+## How it works
 
-    uv sync
-    uv run vexo mic         # check the microphone level first
-    uv run vexo enroll      # record your voice (run again if it ignores you)
-    uv run vexo run         # try it in a terminal, Ctrl+C to quit
+```mermaid
+flowchart LR
+    mic(["🎙️ Microphone"]) --> vad["Speech<br>detection"] --> stt["Speech to text<br><i>on your laptop</i>"]
+    stt --> wake{"Wake phrase<br>and your voice?"}
+    wake -- "no" --> ignored(["ignored"])
+    wake -- "yes" --> brain["Daemon<br><i>wake · sleep · ask · stop · steer</i>"]
+    brain --> fast["⚡ Fast commands<br><i>about 0.2 s, no AI</i>"]
+    brain --> ai["🧠 AI model<br><i>Claude or OpenAI-compatible</i>"]
+    ai --> tools["Tools<br><i>screenshot · click · type · keys · windows</i>"]
+    fast --> desk(["🖥️ Your Hyprland desktop"])
+    tools --> desk
+    brain -.-> v(["the V overlay"])
 
-To start it at login (works from any folder; it points at the Python that runs the command):
+    classDef local fill:#12131f,stroke:#35e0d0,color:#eceefa
+    classDef model fill:#12131f,stroke:#8a6bff,color:#eceefa
+    classDef out fill:#12131f,stroke:#ff6f91,color:#eceefa
+    class mic,vad,stt,wake,brain,fast,ignored local
+    class ai,tools model
+    class desk,v out
+```
 
-    uv run vexo install-service --now
-    uv run vexo uninstall-service    # to remove it
-
-It never replaces a service file it did not write, unless you pass `--force`.
-
-## What it runs on
-
-- **Hyprland on Wayland with PipeWire.** Tested on Hyprland 0.57 with the Lua config
-  (Omarchy 4.6). Older Hyprland with the classic config is supported through a second
-  command syntax that is chosen automatically, but only tested against a stand-in
-  `hyprctl`, not a real older install. Sway, GNOME and KDE are not supported.
-- **Speech on the CPU or an NVIDIA GPU.** On a CPU-only machine it uses `base.en`.
-  Measured on a 20-core laptop: `base.en` about 0.3 s a sentence, `small.en` about 0.9 s
-  (median, on CPU). Slower CPUs will be slower; not measured. AMD and Intel GPUs are not
-  used: they run in CPU mode.
-- The V overlay needs Omarchy. Without it, replies show as desktop popups.
+The teal boxes run on your laptop. The violet ones are the only part that may talk to the internet, and only with the AI you chose.
 
 ## The V on your screen
 
-A small overlay under the bar, in the middle (under the date). It is a V made of seven
-sound bars. Asleep it is hidden. When you say "Vexo" it appears and the bars move with your
-voice and say "Listening", with a thin line that drains as the awake time runs out.
-Amber bars say "Working" while Claude works. Coral bars say "Waiting for your answer".
-While Claude works, the V shows what it is doing ("Clicking", "Opening firefox").
-Claude's replies and errors appear in the same place for a few seconds, so there are
-no popups on the right. It hides itself when Vexo is not running and ignores clicks.
+A small overlay under the bar, made of seven sound bars in the shape of a V. It is hidden while Vexo sleeps, appears when you wake it and shows what Vexo is doing:
 
-    ln -s "$PWD/overlay-plugin" ~/.config/omarchy/plugins/sinex-cloud.vexo-overlay
-    omarchy-shell shell rescanPlugins
-    omarchy plugin enable sinex-cloud.vexo-overlay
-    omarchy-restart-shell
+<p align="center"><img src="docs/assets/states.svg" alt="The five states of the V: asleep, listening, working, asking, muted" width="100%"></p>
 
-Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. Without the overlay
-installed, replies show as desktop popups automatically; with it, set `popups = true`
-to get popups as well.
+While the AI works, the V names the current action ("Clicking", "Opening firefox"). Replies and errors appear there too, so
+there are no popups. It ignores clicks and hides when Vexo is not running. It needs Omarchy; without it replies show as desktop popups.
 
-## Stop shortcut and your own rules
+## Quick start
 
-`vexo stop` tells the running Vexo to stop and sleep, like saying "stop". Bind it to a key
-in `~/.config/hypr/bindings.lua`:
+You need Hyprland on Wayland, [`uv`](https://docs.astral.sh/uv/), `grim`, `wtype`, `ydotool` and, for the default AI, [Claude Code](https://claude.com/claude-code) signed in.
 
-    o.bind("SUPER + ALT + V", "Stop Vexo", "/home/YOU/Projects/vexo-assistant/.venv/bin/vexo stop")
+```bash
+git clone https://github.com/sinex-cloud/Vexo.git && cd Vexo
+uv sync
+uv run vexo doctor      # checks everything and says how to fix what is missing
+uv run vexo mic         # is the microphone loud enough?
+uv run vexo enroll      # record your voice, so only you can wake it
+uv run vexo run         # try it. Say "Hey Vexo, open the browser". Ctrl+C quits
+```
 
-Put your own rules for Claude in `~/.config/vexo/instructions.txt` (read when Vexo starts,
-up to 2000 characters), for example "My browser is Zen." or "Reply in 5 words."
+<details>
+<summary><b>One-time setup for <code>ydotool</code> (mouse and keyboard)</b></summary>
 
-## Commands
+```bash
+sudo pacman -S ydotool
+echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/60-uinput.rules
+echo uinput | sudo tee /etc/modules-load.d/uinput.conf
+sudo modprobe uinput && sudo udevadm control --reload && sudo udevadm trigger /dev/uinput
+systemctl --user enable --now ydotool.service
+```
 
-| Say (after "Hey Vexo") | It does |
+The udev rule lets any program in the `input` group simulate input. Your user must be in that group.
+</details>
+
+<details>
+<summary><b>Start at login, and the overlay</b></summary>
+
+```bash
+uv run vexo install-service --now    # starts Vexo at every login
+uv run vexo uninstall-service        # removes it
+```
+
+It never replaces a service file it did not write, unless you pass `--force`. To show the V (Omarchy only):
+
+```bash
+ln -s "$PWD/overlay-plugin" ~/.config/omarchy/plugins/sinex-cloud.vexo-overlay
+omarchy-shell shell rescanPlugins
+omarchy plugin enable sinex-cloud.vexo-overlay
+omarchy-restart-shell
+```
+
+Vexo writes what to show in `$XDG_RUNTIME_DIR/vexo/state.json`. With the overlay installed, set `popups = true` if you also want popups.
+</details>
+
+<details>
+<summary><b>A key that stops everything</b></summary>
+
+`vexo stop` makes the running Vexo stop and sleep, like saying "stop". Bind it in `~/.config/hypr/bindings.lua`:
+
+```lua
+o.bind("SUPER + ALT + V", "Stop Vexo", "/home/YOU/Vexo/.venv/bin/vexo stop")
+```
+</details>
+
+## What you can say
+
+Start with "Hey Vexo" or just "Vexo". For 20 seconds after a command or an answer you can go on without it.
+
+| Say | What happens |
 |---|---|
-| "open browser / terminal / files / an app name" | opens or focuses it |
-| "workspace three", "move this to workspace five" | workspaces |
-| "close this", "fullscreen", "focus left" | windows |
-| "close the browser", "close Chromium" | closes that app's window, no questions asked |
-| "go back", "go forward", "reload" | browser page |
-| "new tab", "close tab", "next tab", "previous tab" | browser tabs |
-| "new tab and search for ...", "Google ..." | searches the web in a browser |
-| "scroll down", "scroll up" | scrolls |
-| "press enter", "press control T" | keys |
-| "type ..." | types the rest of the sentence |
+| "open the browser", "open terminal", "open files", any app name | opens it, or focuses it if it is open |
+| "workspace three", "move this to workspace five" | switches or moves |
+| "close this", "fullscreen", "focus left", "close Chromium" | window control |
+| "new tab", "close tab", "next tab", "go back", "reload" | browser |
+| "Google cats", "new tab and search for ..." | web search |
+| "scroll down", "press enter", "press control T", "type hello" | mouse and keys |
 | "volume up", "mute", "pause" | sound and media |
-| "stop listening", "start listening" | ignore commands, or listen again |
-| "stop", "thank you", "that's all" | stops what Claude is doing and puts it to sleep (no "Hey Vexo" needed) |
-| "Hey Vexo, no, do it differently" | while Claude works, a new request replaces the old one; Claude is told what it was doing |
-| anything else | Claude does it |
+| "stop", "thank you", "that's all" | stops the AI and puts Vexo to sleep (no wake phrase needed) |
+| "stop listening" / "start listening" | ignores commands / listens again |
+| **anything else** ("reply to Sam and say I'm late") | the AI does it by looking at the screen |
+| "Hey Vexo, no, open the other one" | while the AI works: replaces its task, and it knows what it was doing |
 
-For 20 seconds after a command or an answer you can speak without "Vexo". The V goes dim
-when that ends. When Claude asks something, answer "yes" or "no".
+It waits for you to finish: 4 seconds after a sentence that stops mid-way ("search for ..."), 1 second after a complete one.
+When the AI asks something, answer "yes" or "no". Before sending, deleting, paying or closing unsaved work it asks first.
 
-It waits for you to go on: 4 seconds after a sentence that stops mid-way ("search
-for ..."), and 1 second after a complete sentence meant for Claude. Fast commands
-run at once.
+## Choose your AI
 
-## Turn it off
+| AI | How you use it | Status |
+|---|---|---|
+| **Claude** | your Claude plan, through the Claude Code CLI (`provider = "claude"`, the default) | ✅ works, tested on a real desktop |
+| **Any OpenAI-compatible API**: OpenAI, OpenRouter, Gemini's compatible endpoint, Ollama, LM Studio, vLLM | `provider = "openai"` | 🧪 new: tested against a fake server, not yet against a real service |
+| Codex, Copilot, Gemini CLI | their own subscriptions | 🔜 planned |
 
-    systemctl --user stop vexo          # now
-    systemctl --user disable --now vexo # and at login
+```toml
+# ~/.config/vexo/config.toml
+provider = "openai"
+openai_base_url = "https://openrouter.ai/api/v1"   # Ollama: http://localhost:11434/v1
+openai_model = "your/model-name"
+openai_key_env = "OPENROUTER_API_KEY"               # the NAME of the variable that holds your key
+openai_vision = true                                 # false for models that cannot read images
+```
 
-## Settings
+The key is read from that environment variable; Vexo never writes it to a file. For the service, add it with
+`systemctl --user edit vexo` (`[Service]`, then `Environment=...`). Models that cannot read screenshots, or call tools badly,
+will click less accurately than Claude. Free models allow few requests (OpenRouter: 20 a minute, 50 a day): enough to try Vexo, not to live in it.
 
-`~/.config/vexo/config.toml`, all optional:
+## What leaves your laptop
 
-    wake = "hey vexo"
-    window = 20.0            # seconds awake without the wake phrase
-    ask_window = 10.0        # seconds it waits for your answer to a question from Claude
-    silence = 0.3            # pause that ends a sentence
-    speech_model = "auto"    # small.en on a GPU or on battery, base.en on a CPU-only machine
-    speech_device = "auto"   # the GPU only while plugged in ("cuda" or "cpu" to force)
-    continue_wait = 4.0      # wait for the rest of a sentence that stops mid-way
-    hold = 1.0               # wait for more after a sentence for Claude (0 = send at once)
-    speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
-    follow_up_threshold = 0.3  # voice check while awake
-    popups = false           # also send replies as desktop popups (the V already shows them)
-    show_heard = false       # a popup with what it heard after every command
-    provider = "claude"      # the AI model: "claude" (your Claude plan) or "openai" (see below)
-    claude_model = "sonnet"
+| Stays on your laptop | Goes to the AI you chose |
+|---|---|
+| Your audio, always | The text of requests that need the AI |
+| Speech to text, wake phrase, voice check | Screenshots, when the AI looks at the screen |
+| Fast commands | Nothing else. No analytics, no telemetry, ever |
 
-A mistake in this file never stops Vexo: the bad line is skipped, a warning is
-logged, and `vexo config` and `vexo doctor` show it. Your own rules for Claude go in
-`~/.config/vexo/instructions.txt`, one per line.
+Audio is saved only if you start `vexo run --record` (in `~/.local/share/vexo/recordings/`, delete it when done). What you said is
+logged only with `--debug`. The AI has no shell and no file tools, but it can type into an open terminal, and text on the screen could
+try to trick it, so keep it away from anything you would not let a stranger type. A check in code before irreversible actions is on the roadmap.
 
-## Choose the AI model
+## What it runs on
 
-Claude through your Claude plan is the default and the only one tested on a real desktop. Any
-OpenAI-compatible service works too: OpenAI, OpenRouter (it has free models), Ollama and LM Studio
-(local), vLLM. **This adapter is new: so far it is tested only against a fake server, not yet against
-a real service.** Set it in `~/.config/vexo/config.toml`:
+- **Hyprland on Wayland with PipeWire.** Tested on Hyprland 0.57 with the Lua config (Omarchy 4.6). Older Hyprland is supported through a
+  second command syntax chosen automatically, but only tested against a stand-in `hyprctl`. Sway, GNOME and KDE are not supported yet.
+- **CPU or NVIDIA GPU for speech.** Measured on a 20-core laptop: `base.en` about 0.3 s a sentence, `small.en` about 0.9 s on the CPU.
+  Slower CPUs will be slower (not measured). AMD and Intel GPUs run in CPU mode.
 
-    provider = "openai"
-    openai_base_url = "https://openrouter.ai/api/v1"   # Ollama: http://localhost:11434/v1
-    openai_model = "your/model-name"
-    openai_key_env = "OPENROUTER_API_KEY"               # the NAME of the variable that holds your key
-    openai_vision = true                                 # false for models that cannot read images
+## Roadmap
 
-The key is read from that environment variable and is never written to a file by Vexo. For the
-service, put it in the unit with `systemctl --user edit vexo` (`[Service]` then `Environment=...`).
-Models that cannot read screenshots, or that call tools badly, will click less accurately than Claude.
-`vexo doctor` checks the model and the key. Free models allow few requests (OpenRouter: 20 a minute,
-50 a day), enough to test, not to use all day.
+- [x] Fast local commands, wake phrase, voice check, stop word and stop key
+- [x] The V overlay, steering a running task, your own rules in `~/.config/vexo/instructions.txt`
+- [x] Claude and OpenAI-compatible AIs, `vexo doctor`, validated settings
+- [ ] **Vexo learns**: save a task you did once, then replay it locally with no AI and no cost
+- [ ] `vexo setup` wizard, install script, AUR package
+- [ ] Safety gate in code (confirmation before irreversible actions), dry-run mode
+- [ ] Codex, Copilot and Gemini adapters
+- [ ] Sway and X11, then GNOME and KDE
+- [ ] A real demo video
 
-## Check and debug
+## FAQ
 
-    vexo doctor          # is everything installed and working? says how to fix what is not
-    vexo doctor --json   # the same, for scripts and bug reports
-    vexo config          # the settings in use, and mistakes in your config file
-    vexo run --debug     # also log what you said (normally it is never logged)
+**Is it always listening?** The microphone is read all the time, but only on your laptop. A sentence is turned into text locally, and
+nothing goes anywhere unless it starts with the wake phrase and passes the voice check.
 
-`journalctl --user -u vexo -f` shows the voice match score of each sentence and how
-long Claude took. What you said is logged only with `--debug`.
+**Does it work offline?** The fast commands do. Anything that needs an AI needs the internet, unless you run a local model with Ollama or LM Studio.
 
-## Privacy and limits
+**What does it cost?** Vexo is free and open source. The AI costs whatever your plan or API key costs; Claude through your Claude plan uses its limits.
+Looking at the screen uses more of them than plain questions do.
 
-- Speech is turned into text on the laptop. No audio is saved, unless you start it
-  with `vexo run --record`: then every sentence goes to `~/.local/share/vexo/recordings/`
-  (audio plus the text heard), only on this laptop. Delete the folder when done.
-- Fast commands stay local. Anything else sends its text, and screenshots when
-  needed, to the AI model you chose (Anthropic by default).
-- Claude has no shell or file tools, but it could type into an open terminal.
-- "Ask before sending or deleting" is an instruction to Claude, not a guarantee.
-- The voice check covers every command except "stop", but a recording of you could
-  pass it. Very short answers may match less well.
-- Speech to text runs on the CPU. For an NVIDIA GPU: `uv sync --extra gpu` (about
-  2 GB of libraries). The GPU is much faster (0.09 s a sentence against 0.9 s on one
-  laptop) but kept that laptop's GPU awake at about 27 W instead of 10 W, so it is
-  only used while plugged in.
-- The microphone's hardware gain is set by the volume: `wpctl set-volume
-  @DEFAULT_AUDIO_SOURCE@ 0.2`. Too high and speech clips and is misheard.
-  `vexo mic` shows whether it is right.
+**Why only Hyprland?** Moving windows and workspaces is different on every Wayland desktop, and so far there is one backend. Sway and X11 are next,
+then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
 
-## License
+**Can it do something dangerous?** It can click and type like you can. It is told to ask first before sending, deleting, paying or closing unsaved work,
+but that is an instruction to the AI today, not a lock. A check in code is on the roadmap.
 
-MIT, see [LICENSE](LICENSE).
+## Settings and troubleshooting
+
+<details>
+<summary><b>All settings</b> (<code>~/.config/vexo/config.toml</code>, everything optional)</summary>
+
+```toml
+wake = "hey vexo"
+window = 20.0            # seconds awake without the wake phrase
+ask_window = 10.0        # seconds it waits for your answer to a question
+silence = 0.3            # pause that ends a sentence
+speech_model = "auto"    # small.en on a GPU or on battery, base.en on a CPU-only machine
+speech_device = "auto"   # the GPU only while plugged in ("cuda" or "cpu" to force)
+continue_wait = 4.0      # wait for the rest of a sentence that stops mid-way
+hold = 1.0               # wait for more after a sentence for the AI (0 = send at once)
+speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
+follow_up_threshold = 0.3  # voice check while awake
+popups = false           # also send replies as desktop popups (the V already shows them)
+show_heard = false       # a popup with what it heard after every command
+provider = "claude"      # or "openai", see above
+claude_model = "sonnet"
+attach_screen = false    # send a screenshot with each request: faster looks, more tokens
+```
+
+A mistake in this file never stops Vexo: the bad line is skipped, a warning is logged, and `vexo config` and `vexo doctor` show it.
+Your own rules for the AI go in `~/.config/vexo/instructions.txt` (up to 2000 characters), for example "My browser is Zen."
+</details>
+
+<details>
+<summary><b>Check and debug</b></summary>
+
+```bash
+vexo doctor          # is everything installed and working? says how to fix what is not
+vexo doctor --json   # the same, for scripts and bug reports
+vexo config          # the settings in use, and mistakes in your config file
+vexo run --debug     # also log what you said (normally it is never logged)
+journalctl --user -u vexo -f   # voice match score of each sentence, how long the AI took
+```
+</details>
+
+## Contributing
+
+Bug reports, testers on other setups and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) and
+[docs/architecture.md](docs/architecture.md) (what each module does). Security problems: [SECURITY.md](SECURITY.md).
 
 ## Not affiliated
 
-Vexo is an independent project. It is not made by, or connected to, Anthropic, OpenAI,
-Google or GitHub. Their names are used only to say which tools Vexo can work with.
+Vexo is not made by or connected to Anthropic, OpenAI, Google or GitHub. It uses their tools and APIs, which you set up with your own accounts.
+
+## License
+
+[MIT](LICENSE)
