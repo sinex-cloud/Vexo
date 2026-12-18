@@ -140,3 +140,29 @@ def test_loudness_maps_to_zero_to_one():
     assert status.loudness(np.full(1280, 3000, np.int16)) == 1  # about -21 dB: normal speech
     quiet = status.loudness(np.full(1280, 300, np.int16))
     assert 0 < quiet < 1
+
+
+def test_a_marker_is_written_for_the_overlay_to_draw(monkeypatch):
+    import json
+
+    monkeypatch.setattr(status.time, "time", lambda: 1000.0)
+    status.marker(120, 340, "eDP-2")
+    saved = json.loads(status.marker_file().read_text())
+    assert saved == {"x": 120, "y": 340, "monitor": "eDP-2", "at": 1000.0}
+    assert not list(status.marker_file().parent.glob("*.tmp"))  # written whole, then renamed
+
+
+def test_a_marker_that_cannot_be_written_never_stops_the_click(monkeypatch, tmp_path):
+    blocker = tmp_path / "not-a-folder"
+    blocker.write_text("x")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(blocker))
+    status.marker(1, 2, "eDP-2")  # must not raise
+
+
+def test_starting_creates_the_marker_file_the_overlay_watches():
+    assert not status.marker_file().exists()
+    status.write("starting")
+    assert json.loads(status.marker_file().read_text())["at"] == 0.0
+    status.marker(5, 6, "eDP-2")
+    status.write("starting")  # a restart must not wipe a marker that is showing
+    assert json.loads(status.marker_file().read_text())["x"] == 5

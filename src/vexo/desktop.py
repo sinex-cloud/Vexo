@@ -102,6 +102,14 @@ def move_cursor(x: int, y: int) -> None:
     compositor.current().move_cursor_to(int(x) + m["x"], int(y) + m["y"])
 
 
+def monitor_name() -> str:
+    """The focused monitor's name ("" if unknown)."""
+    try:
+        return compositor.current().monitor().get("name", "")
+    except Exception:  # noqa: BLE001 - the marker is decoration, it must never break a click
+        return ""
+
+
 def click(x: int, y: int, button: str = "left", count: int = 1) -> None:
     code = _BUTTONS[button]
     move_cursor(x, y)

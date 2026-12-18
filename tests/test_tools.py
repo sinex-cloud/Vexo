@@ -136,3 +136,20 @@ def test_the_terminal_lock_can_be_switched_off(terminal, monkeypatch):
     pressed, _ = terminal
     monkeypatch.setitem(tools.settings, "confirm_terminal_commands", False)
     assert tools.press_keys("Return") == ["pressed"] and pressed == ["Return"]
+
+
+def test_a_click_shows_a_marker_first_so_you_see_where_it_lands(seen, monkeypatch):
+    monkeypatch.setattr(tools, "MARKER_LEAD", 0)
+    monkeypatch.setattr(desktop, "monitor_name", lambda: "eDP-2")
+    monkeypatch.setattr(tools.status, "marker", lambda x, y, monitor: seen.append(("marker", x, y, monitor)))
+    tools.click(40, 50)
+    assert seen == [("marker", 40, 50, "eDP-2"), ("click", 1)]
+
+
+def test_the_marker_can_be_turned_off(seen, monkeypatch):
+    from vexo.config import settings
+
+    monkeypatch.setitem(settings, "show_marker", False)
+    monkeypatch.setattr(tools.status, "marker", lambda *a: seen.append("marker"))
+    tools.click(1, 1)
+    assert seen == [("click", 1)]

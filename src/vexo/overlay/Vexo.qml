@@ -90,6 +90,90 @@ Item {
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
+  // Where the AI is about to click: tools.click writes marker.json (screenshot coordinates on one monitor)
+  // just before the pointer jumps there, and a ring shrinks onto the spot for a moment.
+  property real markerX: 0
+  property real markerY: 0
+  property string markerMonitor: ""
+  property real markerAt: 0
+  property real markerAge: 99
+  property bool markerSeen: false
+  readonly property bool markerShown: markerAge < 1.1
+
+  FileView {
+    id: markerView
+    path: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vexo/marker.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: {
+      try {
+        var d = JSON.parse(text())
+        root.markerSeen = true
+        root.markerX = Number(d.x) || 0
+        root.markerY = Number(d.y) || 0
+        root.markerMonitor = String(d.monitor || "")
+        root.markerAt = Number(d.at) || 0
+        root.markerAge = Date.now() / 1000 - root.markerAt
+      } catch (e) {
+        root.markerAge = 99
+      }
+    }
+    onFileChanged: reload()
+    onLoadFailed: root.markerSeen = false
+  }
+
+  // Vexo may start after the shell: until the marker file exists, look for it every two seconds.
+  Timer {
+    interval: 2000
+    repeat: true
+    running: !root.markerSeen
+    onTriggered: markerView.reload()
+  }
+
+  Timer {
+    interval: 16
+    repeat: true
+    running: root.markerShown
+    onTriggered: root.markerAge = Date.now() / 1000 - root.markerAt
+  }
+
+  Variants {
+    model: Quickshell.screens
+
+    PanelWindow {
+      required property var modelData
+      screen: modelData
+      visible: root.markerShown && (root.markerMonitor === "" || modelData.name === root.markerMonitor)
+      anchors { top: true; bottom: true; left: true; right: true }
+      exclusionMode: ExclusionMode.Ignore
+      color: "transparent"
+      mask: Region {}  // clicks go through
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.namespace: "vexo-marker"
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+      Rectangle {
+        width: Style.space(46) * (1.5 - 0.5 * Math.min(1, root.markerAge / 0.25))
+        height: width
+        radius: width / 2
+        x: root.markerX - width / 2
+        y: root.markerY - height / 2
+        color: "transparent"
+        border.width: Style.space(3)
+        border.color: "#8a6bff"
+        opacity: root.markerAge < 0.25 ? root.markerAge / 0.25 : Math.max(0, 1 - (root.markerAge - 0.25) / 0.85)
+
+        Rectangle {
+          anchors.centerIn: parent
+          width: Style.space(8)
+          height: width
+          radius: width / 2
+          color: "#ff6f91"
+        }
+      }
+    }
+  }
+
   FileView {
     path: (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vexo/state.json"
     watchChanges: true

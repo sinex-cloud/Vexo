@@ -4,10 +4,11 @@ import time
 
 from mcp.server.mcpserver import Image, MCPServer
 
-from vexo import desktop, safety
+from vexo import desktop, safety, status
 from vexo.config import settings
 
 server = MCPServer("vexo")
+MARKER_LEAD = 0.15  # seconds the ring shows before the pointer jumps there
 SETTLE = 0.4  # seconds for the screen to react before it is photographed
 MAX_CLICKS, MAX_SCROLL, MAX_TEXT = 3, 50, 2000  # limits, so one bad call cannot flood the desktop
 
@@ -43,6 +44,9 @@ def screenshot() -> Image:
 def click(x: int, y: int, button: str = "left", count: int = 1) -> list:
     """Click at screenshot coordinates. button: left, right or middle. count 2 double-clicks.
     Returns the screen afterwards."""
+    if settings["show_marker"]:
+        status.marker(x, y, desktop.monitor_name())
+        time.sleep(MARKER_LEAD)
     desktop.click(x, y, button, min(max(count, 1), MAX_CLICKS))
     return _then_look("clicked")
 

@@ -25,6 +25,23 @@ def state_file() -> Path:
     return Path(runtime) / "vexo" / "state.json"
 
 
+def marker_file() -> Path:
+    return state_file().with_name("marker.json")
+
+
+def marker(x: int, y: int, monitor: str, at: float | None = None) -> None:
+    """Where the AI is about to click, in screenshot coordinates on `monitor`: the overlay draws a ring there.
+    This runs inside the click, so any failure is dropped."""
+    try:
+        path = marker_file()
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"x": int(x), "y": int(y), "monitor": monitor, "at": time.time() if at is None else at}))
+        tmp.replace(path)
+    except (OSError, ValueError):
+        pass
+
+
 def _flush() -> None:
     path = state_file()
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -36,6 +53,8 @@ def _flush() -> None:
 def write(mode: str, left: float = 0) -> None:
     """mode: starting, sleeping, listening, working, asking or muted. left: seconds it stays awake."""
     with _lock:
+        if mode == "starting" and not marker_file().exists():
+            _safely(marker, 0, 0, "", 0.0)  # the overlay watches this file, so it has to exist
         _state.update(mode=mode, until=time.time() + left, span=settings["window"] if left else 0.0)
         if mode not in _AWAKE:
             _state["level"] = 0.0
