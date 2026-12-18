@@ -22,6 +22,17 @@ def test_answers_to_a_question_get_the_strict_voice_check():
     assert asked == [False, False]
 
 
+def test_only_a_yes_needs_the_strict_voice_check_a_no_does_not():
+    """A yes unlocks irreversible actions; "no" or "the second one" unlocks nothing, so it gets the lenient check."""
+    asked = []
+    r = DaemonRig("Send it?")
+    owner = lambda follow_up=False: asked.append(follow_up) or True
+    r.daemon.hear("Hey Vexo, reply to Sam", owner)
+    r.now = 2
+    r.daemon.hear("no, don't", owner)
+    assert asked == [False, True]
+
+
 def test_answer_spoken_before_the_question_does_not_count():
     jobs = []
     r = DaemonRig("Send it?", submit=jobs.append)
