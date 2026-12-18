@@ -299,4 +299,4 @@ Vexo is not made by or connected to Anthropic, OpenAI, Google or GitHub. It uses
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The models Vexo downloads have their own licenses: see [THIRD_PARTY.md](THIRD_PARTY.md).
