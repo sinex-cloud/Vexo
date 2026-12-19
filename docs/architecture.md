@@ -19,10 +19,11 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 
 | Module | One job |
 |---|---|
-| `cli.py` | Parses `vexo <command>` and runs the one-shot commands (`say`, `once`, `mic`, `config`, `stop`). |
+| `cli.py` | Parses `vexo <command>` and runs the one-shot commands (`say`, `once`, `mic`, `config`, `stop`). `build_parser()` is the one list of commands. |
 | `runner.py` | The always-on loop behind `vexo run`: record a sentence, transcribe, join unfinished sentences, call the Daemon, show replies, reopen a lost microphone. |
 | `daemon.py` | The state machine: muted, sleeping, listening, asking, working. Decides what is for Vexo, what is a fast command, what goes to the model, and handles stop and steering. No audio and no desktop code. |
 | `wake.py` | Wake phrase matching, the voice check (sherpa-onnx speaker model), enrolling your voice. |
+| `miccheck.py` | `vexo mic-check`: says how often "Hey Vexo" would wake it and why not, from your own voice scores. |
 | `speech.py` | Speech to text, the noise filter, "is this sentence finished?", choosing GPU or CPU and the model. |
 | `audio.py` | Microphone frames, speech detection, recording to disk with `--record`, microphone level check. |
 | `fastlane.py` | Matches short commands ("scroll down", "workspace three", "open firefox") and runs them without a model. |
@@ -30,7 +31,8 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `safety.py` | The lock on irreversible actions: the Daemon records your yes, the tools take it back out once to allow one delete. |
 | `tools.py` | The MCP tools the model may call: screenshot, click, type, keys, windows, open app. |
 | `desktop.py` | Every call that looks at or controls the desktop (`ydotool`, `wtype`, `grim`, `wpctl`). Window and workspace calls go to the compositor backend. |
-| `compositor/` | One module per compositor (`hyprland.py`, `sway.py`) with the same functions: windows, focus, workspaces, close, fullscreen, cursor. `current()` picks one. |
+| `compositor/` | One module per compositor (`hyprland.py`, `sway.py`) with the same functions: windows, focus, workspaces, close, fullscreen, cursor, and `window_op` for float, maximize, window cycling and next or previous workspace. `current()` picks one. |
+| `completion.py` | `vexo completion`: bash, zsh and fish scripts written from the real parser. |
 | `commands.py` | Your own voice commands from `commands.toml`: loading and checking. The fast lane matches and runs them. |
 | `process.py` | The one place that runs outside programs, so tests can replace it. |
 | `apps.py` | Finds apps by name from desktop entries. |

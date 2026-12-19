@@ -134,7 +134,7 @@ ENROLL_NORMAL = [
     "Yes.", "No.", "Stop.",  # one word gives the voice model little to work on, so these get their own samples
 ]
 ENROLL_QUIET = [  # a voice print made only from normal speech missed 6 of 16 quiet "Hey Vexo" in a real test
-    "Hey Vexo.", "Hey Vexo.", "Hey Vexo, scroll down.", "Hey Vexo, open the browser.", "Vexo.", "Yes.", "No.",
+    "Hey Vexo.", "Hey Vexo.", "Hey Vexo.", "Hey Vexo, scroll down.", "Hey Vexo, open the browser.", "Yes.", "No.",
 ]
 
 
