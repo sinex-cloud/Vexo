@@ -38,7 +38,8 @@ _DEFAULTS = {
     "hold": 0.5,  # after a sentence that is meant for Claude, seconds to wait in case you go on
     "speech_model": "auto",  # small.en on a GPU or on battery, base.en on a CPU-only machine
     "speech_device": "auto",  # auto: the GPU only when plugged in; or "cuda" or "cpu"
-    "speaker_threshold": 0.4,  # voice check when waking: higher is stricter
+    "speaker_threshold": 0.35,  # voice check when waking: higher is stricter
+    "short_wake_threshold": 0.3,  # the same for a short wake ("Hey Vexo" alone): a second of speech scores lower
     "follow_up_threshold": 0.3,  # voice check once awake; your voice already opened the window
     "short_threshold": 0.2,  # voice check for a short follow-up or answer (3 words or fewer): one word embeds poorly
     "show_heard": False,  # a popup with what it heard, for every command (the overlay shows its state)
@@ -60,7 +61,8 @@ _CHOICES = {
     "provider": ("claude", "openai", "openrouter", "gemini", "ollama"),
 }
 _SECONDS = ("window", "ask_window", "silence", "continue_wait", "hold")  # must be zero or more
-_SCORES = ("speaker_threshold", "follow_up_threshold", "short_threshold")  # voice match scores run from -1 to 1
+# voice match scores run from -1 to 1
+_SCORES = ("speaker_threshold", "short_wake_threshold", "follow_up_threshold", "short_threshold")
 
 
 def _type_ok(default, value) -> bool:

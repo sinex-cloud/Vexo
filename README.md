@@ -157,6 +157,9 @@ Start with "Hey Vexo". For 20 seconds after a command or an answer you can go on
 | "switch to Firefox", "go to the file manager" | focus an app that is already open (never launches one) |
 | "take a screenshot" | saves a PNG in `~/Pictures` and tells you where |
 | "what time is it", "what's the date", "battery level" | answered on the spot, no AI |
+| "go to github.com", "open example dot org", "search YouTube for lofi", "look up the weather in Tunis" | opens that page or the search results in your default browser. Only https addresses with common endings (.com, .org, .io ...) |
+| "save this", "find in page", "new window", "bookmark this", "print this", "open the history", "show downloads", "developer tools", "tab 3", "last tab" | the shortcut every browser and most apps share |
+| "launch firefox", "start the terminal", "quit Spotify", "could you please open the browser for me" | same as open and close: other verbs and polite words work too |
 | "open YouTube", "open GitHub", "open Gmail" (16 well-known sites) | opens the site in your default browser, unless an app has that name |
 | "open the terminal and go to workspace 3", "workspace 2, then fullscreen" | two to four of the commands above in one sentence, run in order with no AI. If a step fails, the AI takes over from there |
 | "stop", "thank you", "that's all" | stops the AI and puts Vexo to sleep (no wake phrase needed) |
@@ -287,7 +290,8 @@ speech_model = "auto"    # small.en on a GPU or on battery, base.en on a CPU-onl
 speech_device = "auto"   # the GPU only while plugged in ("cuda" or "cpu" to force)
 continue_wait = 4.0      # wait for the rest of a sentence that stops mid-way
 hold = 0.5               # wait for more after a sentence for the AI (0 = send at once)
-speaker_threshold = 0.4  # voice check to wake it; raise if other voices get through
+speaker_threshold = 0.35  # voice check to wake it; raise if other voices get through
+short_wake_threshold = 0.3  # the same for "Hey Vexo" alone, which is a second of speech and scores lower
 follow_up_threshold = 0.3  # voice check while awake
 short_threshold = 0.2    # voice check for a reply of 3 words or fewer ("yes", "no"): one word embeds poorly
 popups = false           # also send replies as desktop popups (the V already shows them)

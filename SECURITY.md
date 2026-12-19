@@ -15,6 +15,7 @@ Use GitHub's "Report a vulnerability" (private security advisory) on this reposi
 ## What is enforced in code, and what is only a request to the AI
 Enforced in code (the AI cannot get around these by wording):
 - The Delete key (with any modifiers) needs your "yes" to a question, once per action, for 60 seconds, only for the window that was focused when you said it or that the question named (focus follows the mouse, so the AI often focuses the window after you answer), and only if the question named the action (delete, run ...).
+- Web addresses that Vexo opens from your words ("go to github.com", searches) are built by the code: https only, a fixed list of endings, no paths you speak, and the query is URL-encoded. They are opened with `xdg-open`, no shell.
 - Pressing Return (or ctrl+j, ctrl+m) in a terminal, or typing a newline there, needs your yes the same way (setting `confirm_terminal_commands`).
 - The AI has no shell and no file tools: the Claude adapter starts `claude` with its built-in tools off and only Vexo's tools allowed. The OpenAI-compatible adapter offers the same tools and no others.
 - One tool call clicks at most 3 times, scrolls 50 steps and types 2000 characters. Workspace numbers are limited to 1 to 10.

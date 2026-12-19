@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import NamedTuple
+from urllib.parse import quote_plus
 
 from vexo import commands, config, desktop, process
 
@@ -30,13 +31,19 @@ _KEYS = {
 }
 
 _BROWSERS = desktop.BROWSER_CLASSES
+_APP_KEYS = {"app_save": "ctrl+s", "app_find": "ctrl+f", "app_newwindow": "ctrl+n", "app_bookmark": "ctrl+d",
+             "app_print": "ctrl+p", "app_history": "ctrl+h", "app_downloads": "ctrl+j", "app_devtools": "F12",
+             "app_lasttab": "ctrl+9"}  # shortcuts nearly every app and browser share
 _SHORTCUTS = {  # spoken command -> the keys a browser binds
     "back": "alt+Left", "forward": "alt+Right", "newtab": "ctrl+t", "closetab": "ctrl+w",
     "nexttab": "ctrl+Page_Down", "prevtab": "ctrl+Page_Up", "reload": "F5",
 }
 
 # words people put in front of a command
-_FILLERS = r"^(?:(?:okay|ok|now|yeah|so|and|then|just|please|can you|could you|i meant|hey|vexo)\b[\s,.!]*)+(?=\w)"
+_FILLERS = (r"^(?:(?:okay|ok|now|yeah|so|and|then|just|please|kindly|can you|could you|would you|will you|go ahead and"
+            r"|i meant|i want you to|i need you to|i(?:'| )?d like you to|i would like you to"
+            r"|i want to|i would like to|i(?:'| )?d like to"
+            r"|let(?:'| )?s|hey|vexo)\b[\s,.!]*)+(?=\w)")
 _WORKSPACE = r"work ?(?:space|station)"  # Whisper often hears "workstation"
 
 _SEARCH = re.compile(
@@ -82,6 +89,16 @@ _PATTERNS = [
     (r"what(?: s| is)?(?: the)? (?:date|day)(?: is it| it is)?(?: today)?|what day is it(?: today)?|today s date", "info_date"),
     (r"(?:what(?: s| is) )?(?:the )?battery(?: level| percentage| status)?|how much battery(?: do i have| is left| left)?",
      "info_battery"),
+    (r"save(?: this| it| that| the file| the document| the page)?", "app_save"),
+    (r"find(?: in| on)?(?: this| the)? page|search in(?: this| the)? page", "app_find"),
+    (r"(?:open )?(?:a )?new window", "app_newwindow"),
+    (r"bookmark(?: this| it| that)?(?: page)?", "app_bookmark"),
+    (r"print(?: this| it| that)?(?: page)?", "app_print"),
+    (r"(?:open|show)(?: me)?(?: the| my)? (?:browsing )?history", "app_history"),
+    (r"(?:open|show)(?: me)?(?: the| my)? downloads", "app_downloads"),
+    (r"(?:open |show )?(?:the )?(?:dev|developer) tools", "app_devtools"),
+    (r"(?:go to )?(?:the )?last tab", "app_lasttab"),
+    (r"(?:go to |switch to )?tab (one|two|three|four|five|six|seven|eight|[1-8])", "tabn"),
     (r"open (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "open"),
     (r"(?:switch|go|jump) to (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "switch"),  # only an app that is already open
     (r"press (.+)", "press"),
@@ -112,13 +129,47 @@ def _keys(spoken: str) -> str | None:
     return "+".join([*mods, key]) if key else None
 
 
+_OPEN_WORDS = re.compile(r"(?:launch|start up|start|run|fire up|bring up|pull up|boot up|load)\b\s*(.*)", re.IGNORECASE)
+_CLOSE_WORDS = re.compile(r"(?:quit|exit|kill|terminate|shut down|dismiss)\b\s*(.+)", re.IGNORECASE)
+_TLDS = "com|org|net|io|dev|app|ai|co|edu|gov|me|tv|xyz|info|uk|us|de|fr"
+_HOST = rf"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.(?:{_TLDS})"
+_ADDRESS = re.compile(rf"(?:open|go to|visit|browse to|navigate to|take me to) (?P<host>{_HOST})\W*", re.IGNORECASE)
+_SITE_SEARCH = re.compile(r"search (youtube|wikipedia|github|maps|google maps) (?:for )?(.+)")
+_WEB_SEARCH = re.compile(
+    r"(?:look up|search (?:the )?(?:web|internet|online)(?: for)?|web search(?: for)?|google search(?: for)?) (.+)")
+_SEARCH_URLS = {
+    "youtube": "https://www.youtube.com/results?search_query={}", "wikipedia": "https://en.wikipedia.org/w/index.php?search={}",
+    "github": "https://github.com/search?q={}", "maps": "https://www.google.com/maps/search/{}",
+    "google maps": "https://www.google.com/maps/search/{}", "google": "https://www.google.com/search?q={}",
+}
+
+
 def match(text: str) -> Action | None:
-    """The whole sentence must be a known command; otherwise None."""
+    """The whole sentence must be a known command; otherwise None. "Launch X" means "open X", "quit X" means "close X"."""
+    if action := _match(text):
+        return action
+    stripped = re.sub(_FILLERS, "", text.strip(), flags=re.IGNORECASE)
+    if m := _OPEN_WORDS.fullmatch(stripped):
+        return _match(f"open {m[1]}") if m[1] else None
+    if m := _CLOSE_WORDS.fullmatch(stripped):
+        return _match(f"close {m[1]}")
+    return None
+
+
+def _match(text: str) -> Action | None:
     text = re.sub(_FILLERS, "", text.strip(), flags=re.IGNORECASE)
     said = " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
-    said = re.sub(r"(?: (?:please|as well|too|also|again|vexo))+$", "", said)
+    said = re.sub(r"(?: (?:please|as well|too|also|again|vexo|for me|right now|now|real quick|quickly|thanks|thank you"
+                  r"|if you can))+$", "", said)
     if said in _CUSTOM:
         return Action("custom", said)
+    address = _ADDRESS.fullmatch(text) or _ADDRESS.fullmatch(said.replace(" dot ", "."))  # "go to github.com" or "... dot com"
+    if address:
+        return Action("web", f"https://{address['host'].lower()}")
+    if found := _SITE_SEARCH.fullmatch(said):
+        return Action("web", _SEARCH_URLS[found[1]].format(quote_plus(found[2])))
+    if found := _WEB_SEARCH.fullmatch(said):
+        return Action("web", _SEARCH_URLS["google"].format(quote_plus(found[1])))
     searched = _SEARCH.fullmatch(text)
     if searched and (searched["tab"] or searched["google"]):  # plain "search for" may mean this site
         return Action("search_tab" if searched["tab"] else "search", searched["query"])
@@ -158,6 +209,10 @@ def match(text: str) -> Action | None:
             return Action("volume", f"{min(int(arg), 100)}%")
         elif name.startswith("info_"):
             return Action("info", name.removeprefix("info_"))
+        elif name in _APP_KEYS:
+            return Action("press", _APP_KEYS[name])
+        elif name == "tabn":
+            return Action("press", f"ctrl+{_NUMBERS.get(arg, arg)}")
         elif name == "press":
             arg = _keys(arg)
             if arg is None:
@@ -220,7 +275,7 @@ def match_all(text: str) -> Chain | None:
         if action is None or action.name in _NEVER_CHAINED or (opened and action.name in _NEEDS_READY):
             break
         steps.append((action, part))
-        opened = opened or action.name == "open"
+        opened = opened or action.name in ("open", "web")
     rest = text[cuts[len(steps)][0]:].strip() if len(steps) < len(cuts) else ""
     if not steps or (not rest and len(steps) < 2) or len(steps) > MAX_STEPS:
         return None
@@ -285,13 +340,21 @@ _SITES = {  # spoken name -> address; only these, so "open" never guesses a URL
 }
 
 
-def _open_site(name: str) -> bool:
-    """Opens a well-known website in the default browser, when no app has that name."""
-    url = _SITES.get(name.strip().lower())
-    if url is None:
+_URL = re.compile(r"https://[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/?#][A-Za-z0-9._~:/?#@!$&'()*+,;=%\[\]-]*)?")
+
+
+def _open_url(url: str) -> bool:
+    """Opens an https address in the default browser. Anything else is refused: this runs on what you said."""
+    if not _URL.fullmatch(url):
         return False
     process.start(["xdg-open", url])
     return True
+
+
+def _open_site(name: str) -> bool:
+    """Opens a well-known website in the default browser, when no app has that name."""
+    url = _SITES.get(name.strip().lower())
+    return url is not None and _open_url(url)
 
 
 def _screenshot() -> str:
@@ -321,9 +384,13 @@ def execute(action: Action) -> bool | str:
         return True
     if action.name == "clip":
         return desktop.clipboard(action.arg)
+    if action.name == "web":
+        return _open_url(action.arg)
     if action.name in ("browser", "search", "search_tab"):  # in a terminal or editor the keys do something else
         if not any(b in desktop.active_class().lower() for b in _BROWSERS):
-            return False
+            if action.name == "browser":
+                return False
+            return _open_url(_SEARCH_URLS["google"].format(quote_plus(action.arg)))  # no browser in front: show the results
         if action.name == "browser":
             desktop.press(action.arg)
         else:

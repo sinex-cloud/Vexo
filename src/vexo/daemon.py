@@ -207,7 +207,7 @@ class Daemon:
         for i, (action, words) in enumerate(chain.steps):
             more = i < len(chain.steps) - 1 or bool(chain.rest)  # something follows that needs what an open made
             try:
-                wait = self.watch_windows() if action.name == "open" and more and self.watch_windows else None
+                wait = self.watch_windows() if action.name in ("open", "web") and more and self.watch_windows else None
                 done = self.execute(action)
             except Exception as e:  # a failed command must not end the service
                 self.notify(f"That failed: {e}")

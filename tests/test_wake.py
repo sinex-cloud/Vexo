@@ -35,8 +35,20 @@ def test_a_short_follow_up_gets_the_softest_voice_check(tmp_path, monkeypatch):
     assert not wake.is_owner(pcm, follow_up=True, heard="open the browser and go to the docs")
 
 
-def test_waking_never_gets_the_short_allowance(tmp_path, monkeypatch):
+def test_a_short_wake_gets_a_gentler_check_than_a_long_one(tmp_path, monkeypatch):
+    """A bare "Hey Vexo" is about a second of speech and scores lower: in a day of real use 14 near misses sat
+    between 0.30 and 0.40 against a limit of 0.40."""
+    pcm = _scored(tmp_path, monkeypatch, 0.32)
+    monkeypatch.setitem(wake.settings, "speaker_threshold", 0.35)
+    monkeypatch.setitem(wake.settings, "short_wake_threshold", 0.3)
+    assert wake.is_owner(pcm, heard="Hey Vexo")
+    assert wake.is_owner(pcm, heard="Hey Vexo.")
+    assert not wake.is_owner(pcm, heard="Hey Vexo, open the browser")  # a longer sentence has more to judge by
+
+
+def test_a_short_wake_from_another_voice_is_still_refused(tmp_path, monkeypatch):
     pcm = _scored(tmp_path, monkeypatch, 0.25)
+    monkeypatch.setitem(wake.settings, "short_wake_threshold", 0.3)
     assert not wake.is_owner(pcm, heard="Hey Vexo")
     assert not wake.is_owner(pcm, heard="yes")
 
@@ -118,6 +130,7 @@ def test_the_name_alone_does_not_wake_it(text):
 @pytest.mark.parametrize("text,command", [
     ("Hay Vexo, go back", "go back"), ("Hei Vexo open the browser", "open the browser"),
     ("Hi Vexo, scroll down", "scroll down"), ("HEY VEXO", ""),
+    ("Ay Vexo, go back", "go back"), ("Ey Vexo.", ""), ("Eh Vexo, scroll down", "scroll down"),  # a clipped "hey"
 ])
 def test_the_spellings_of_hey_wake_it(text, command):
     assert wake.strip_wake(text) == command
@@ -179,7 +192,8 @@ def test_voice_check(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("said", [
     "Okay, Vexo, I want you to search for Colonel Hunter", "OK Vexo open the browser", "Hello Vexo, scroll down",
-    "alexo, open the browser", "and Vexo, scroll down", "Yo Vexo, close this", "Okay, open the browser",
+    "alexo, open the browser", "and Vexo, scroll down", "Yo Vexo, close this",
+    "A Vexo, go back", "He vexes me", "Okay, open the browser",
     "Hello there", "alexa, open the browser", "okay", "and then open the browser",
 ])
 def test_only_hey_vexo_wakes_it(said):

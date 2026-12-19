@@ -16,7 +16,7 @@ VOICE_FILE = DATA_DIR / "voice.npy"
 MODEL_FILE = DATA_DIR / "speaker.onnx"
 MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
              "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx")
-_LEADS = {"hey", "hay", "hei", "hi"}  # the ways Whisper may write "hey"; nothing else starts the phrase
+_LEADS = {"hey", "hay", "hei", "hi", "ay", "ey", "eh"}  # the ways Whisper writes "hey", also when its start is clipped
 _extractor = None
 
 
@@ -89,7 +89,7 @@ def _unit(v: np.ndarray) -> np.ndarray:
     return v / np.linalg.norm(v)
 
 
-SHORT_WORDS = 3  # a reply this short is judged by short_threshold
+SHORT_WORDS = 3  # a wake or a reply this short is judged by short_wake_threshold or short_threshold
 
 
 def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
@@ -99,6 +99,8 @@ def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
     score = float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
     if not follow_up:
         threshold = settings["speaker_threshold"]
+        if 0 < len(heard.split()) <= SHORT_WORDS:  # "Hey Vexo" alone is a second of speech: the voice model scores it lower
+            threshold = min(threshold, settings["short_wake_threshold"])
     else:  # a word or two gives the voice model little to work on, so a short reply is judged more gently
         threshold = settings["follow_up_threshold"]
         if 0 < len(heard.split()) <= SHORT_WORDS:

@@ -121,13 +121,15 @@ def test_web_search(said, action):
     assert fastlane.match(said) == action
 
 
-@pytest.mark.parametrize("window,done", [("chromium", True), ("com.mitchellh.ghostty", False)])
-def test_search_only_in_a_browser(window, done, monkeypatch):
-    ran = []
+@pytest.mark.parametrize("window,typed", [("chromium", True), ("com.mitchellh.ghostty", False)])
+def test_search_types_in_a_browser_and_opens_the_results_elsewhere(window, typed, monkeypatch):
+    ran, started = [], []
     monkeypatch.setattr(desktop, "active_class", lambda: window)
     monkeypatch.setattr(desktop, "search", lambda text, new_tab=False: ran.append((text, new_tab)))
-    assert fastlane.execute(fastlane.Action("search_tab", "cats")) is done
-    assert ran == ([("cats", True)] if done else [])
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    assert fastlane.execute(fastlane.Action("search_tab", "cats")) is True
+    assert ran == ([("cats", True)] if typed else [])
+    assert started == ([] if typed else [["xdg-open", "https://www.google.com/search?q=cats"]])
 
 
 @pytest.mark.parametrize("said,n", [
@@ -397,3 +399,95 @@ def test_open_something_unknown_is_still_left_to_the_ai(monkeypatch):
     monkeypatch.setattr(fastlane.desktop, "open_app", lambda name: False)
     monkeypatch.setattr(fastlane.process, "start", started.append)
     assert fastlane.execute(Action("open", "my secret project")) is False and started == []
+
+
+@pytest.mark.parametrize("text,action", [
+    ("could you please open the browser for me", Action("open", "browser")),
+    ("go ahead and open the browser", Action("open", "browser")),
+    ("I want you to open the terminal", Action("open", "terminal")),
+    ("let's open files", Action("open", "files")),
+    ("launch firefox", Action("open", "firefox")),
+    ("start the terminal", Action("open", "terminal")),
+    ("bring up the browser right now", Action("open", "browser")),
+    ("fire up spotify", Action("open", "spotify")),
+    ("quit spotify", Action("close_app", "spotify")),
+    ("kill the browser", Action("close_app", "browser")),
+    ("shut down the terminal", Action("close_app", "terminal")),
+    ("please close this tab thanks", Action("browser", "ctrl+w")),
+    ("workspace 2 real quick", Action("workspace", "2")),
+])
+def test_polite_words_and_other_verbs_mean_the_same_command(text, action):
+    assert match(text) == action
+
+
+@pytest.mark.parametrize("text", [
+    "start listening",  # its own command, not "open listening"
+    "quit", "exit", "launch", "shut up",
+])
+def test_a_verb_synonym_never_steals_another_command(text):
+    result = match(text)
+    assert result is None or result.name in ("unmute",)
+
+
+@pytest.mark.parametrize("text,url", [
+    ("go to github.com", "https://github.com"),
+    ("open example.org", "https://example.org"),
+    ("visit news.ycombinator.com", "https://news.ycombinator.com"),
+    ("go to github dot com", "https://github.com"),
+    ("open docs dot python dot org", "https://docs.python.org"),
+    ("browse to wikipedia.org.", "https://wikipedia.org"),
+])
+def test_a_web_address_opens_in_the_default_browser(text, url):
+    assert match(text) == Action("web", url)
+
+
+@pytest.mark.parametrize("text", [
+    "go to the file.txt", "open notes.md", "open my.config", "go to com", "open dot com", "visit github dot",
+    "open file.sh && rm", "go to evil.com/../x", "open a.b",
+])
+def test_things_that_are_not_web_addresses_are_not_opened_as_sites(text):
+    result = match(text)
+    assert result is None or result.name != "web"
+
+
+@pytest.mark.parametrize("text,url", [
+    ("search youtube for lofi beats", "https://www.youtube.com/results?search_query=lofi+beats"),
+    ("search wikipedia for black holes", "https://en.wikipedia.org/w/index.php?search=black+holes"),
+    ("search github for voice assistant", "https://github.com/search?q=voice+assistant"),
+    ("look up the weather in tunis", "https://www.google.com/search?q=the+weather+in+tunis"),
+    ("search the web for linux tips", "https://www.google.com/search?q=linux+tips"),
+])
+def test_a_search_on_a_named_site_opens_the_results(text, url):
+    assert match(text) == Action("web", url)
+
+
+def test_a_web_action_opens_the_address_with_xdg_open(monkeypatch):
+    started = []
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    assert fastlane.execute(Action("web", "https://github.com")) is True
+    assert started == [["xdg-open", "https://github.com"]]
+
+
+def test_a_web_action_refuses_anything_that_is_not_https(monkeypatch):
+    started = []
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    for bad in ("file:///etc/passwd", "javascript:alert(1)", "--help", "http://x.com", "https://"):
+        assert fastlane.execute(Action("web", bad)) is False
+    assert started == []
+
+
+def test_a_search_outside_a_browser_opens_the_results_instead_of_going_to_the_ai(monkeypatch):
+    started = []
+    monkeypatch.setattr(fastlane.desktop, "active_class", lambda: "ghostty")
+    monkeypatch.setattr(fastlane.process, "start", started.append)
+    assert fastlane.execute(Action("search", "cats and dogs")) is True
+    assert started == [["xdg-open", "https://www.google.com/search?q=cats+and+dogs"]]
+
+
+@pytest.mark.parametrize("text,keys", [
+    ("save this", "ctrl+s"), ("find in page", "ctrl+f"), ("new window", "ctrl+n"), ("bookmark this page", "ctrl+d"),
+    ("print this", "ctrl+p"), ("open the history", "ctrl+h"), ("show downloads", "ctrl+j"), ("developer tools", "F12"),
+    ("tab 3", "ctrl+3"), ("go to tab five", "ctrl+5"), ("last tab", "ctrl+9"),
+])
+def test_common_app_shortcuts_run_locally(text, keys):
+    assert match(text) == Action("press", keys)
