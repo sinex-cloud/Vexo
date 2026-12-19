@@ -144,14 +144,16 @@ Start with "Hey Vexo". For 20 seconds after a command or an answer you can go on
 | Say | What happens |
 |---|---|
 | "open the browser", "open terminal", "open files", "open the music player", any app name | opens it, or focuses it if it is open. Vexo reads the apps installed on your machine, including the kind each says it is ("Music Player", "Image Editor") |
-| "workspace three", "move this to workspace five" | switches or moves |
+| "workspace three", "next workspace", "move this to workspace five", "send this to the next workspace" | switches or moves |
+| "make this window float", "tile this window", "toggle floating", "maximize", "next window", "alt tab" | window layout and cycling (maximize is Hyprland only; the AI does it on Sway) |
+| "lock the screen" | locks it with Omarchy's lock, else `loginctl lock-session` |
 | "close this", "close the browser", "close Spotify", "fullscreen", "focus left" | window control. Closing never asks |
 | "new tab", "close tab", "next tab", "go back", "reload" | browser |
 | "Google cats", "new tab and search for ..." | web search |
-| "scroll down", "press enter", "press control T", "type hello" | mouse and keys |
-| "volume up", "mute", "pause", "next track", "previous song", "skip" | sound and media |
+| "scroll down", "page down", "press enter", "hit space", "press control T", "type hello", "focus the address bar" | mouse and keys (the address bar works in a browser only) |
+| "volume up", "louder", "quieter", "mute", "pause", "play music", "next track", "previous song", "skip" | sound and media |
 | "copy", "paste", "cut", "undo", "redo", "select all" | clipboard and editing (in a terminal only copy and paste, with the terminal keys) |
-| "brightness up", "brightness down" | screen brightness, never to black (needs `brightnessctl`) |
+| "brightness up", "brightness down", "set brightness to 40" | screen brightness, never to black (needs `brightnessctl`) |
 | "volume 40" or "set the volume to 40" | sets the volume, never above 100% |
 | "zoom in", "zoom out", "reset zoom" | zoom the focused app |
 | "switch to Firefox", "go to the file manager" | focus an app that is already open (never launches one) |
@@ -161,6 +163,7 @@ Start with "Hey Vexo". For 20 seconds after a command or an answer you can go on
 | "save this", "find in page", "new window", "bookmark this", "print this", "open the history", "show downloads", "developer tools", "tab 3", "last tab" | the shortcut every browser and most apps share |
 | "launch firefox", "start the terminal", "quit Spotify", "could you please open the browser for me" | same as open and close: other verbs and polite words work too |
 | "open YouTube", "open GitHub", "open Gmail" (16 well-known sites) | opens the site in your default browser, unless an app has that name |
+| "open the terminal and files", "open firefox, spotify" | a bare app or site name after an open is another open; a name Vexo does not know goes to the AI |
 | "open the terminal and go to workspace 3", "workspace 2, then fullscreen" | two to four of the commands above in one sentence, run in order with no AI. If a step fails, the AI takes over from there |
 | "stop", "thank you", "that's all" | stops the AI and puts Vexo to sleep (no wake phrase needed) |
 | "stop listening" / "start listening" | ignores commands / listens again |

@@ -9,7 +9,8 @@ import pytest
 from vexo import commands, fastlane, safety, speech, wake
 
 WORDS = ["open", "close", "the", "workspace", "three", "scroll", "type", "press", "control", "new", "tab", "search", "for",
-         "google", "volume", "up", "move", "this", "to", "vexo", "hey", "stop", "yes", "that", "as", "all", "of"]
+         "google", "volume", "up", "move", "this", "to", "vexo", "hey", "stop", "yes", "that", "as", "all",
+         "of", "next", "previous", "window", "float", "lock", "and", "then", "brightness", "page", "down", "bar"]
 SYMBOLS = string.punctuation + " \t\né中\U0001f600\x00"
 
 
@@ -25,8 +26,8 @@ def sentences(count: int, seed: int):
             yield "".join(rng.choice(WORDS + list(SYMBOLS)) + rng.choice(["", " ", ", "]) for _ in range(rng.randint(0, 20)))
 
 
-HANDLERS = [fastlane.match, wake.strip_wake, speech.clean, speech.unfinished, commands.normalize, safety.is_yes,
-            safety.risky_keys, fastlane.reserved]
+HANDLERS = [fastlane.match, fastlane.match_all, wake.strip_wake, speech.clean, speech.unfinished, commands.normalize,
+            safety.is_yes, safety.risky_keys, fastlane.reserved]
 
 
 @pytest.mark.parametrize("handler", HANDLERS, ids=lambda h: h.__name__)

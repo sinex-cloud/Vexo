@@ -36,7 +36,7 @@ _APP_KEYS = {"app_save": "ctrl+s", "app_find": "ctrl+f", "app_newwindow": "ctrl+
              "app_lasttab": "ctrl+9"}  # shortcuts nearly every app and browser share
 _SHORTCUTS = {  # spoken command -> the keys a browser binds
     "back": "alt+Left", "forward": "alt+Right", "newtab": "ctrl+t", "closetab": "ctrl+w",
-    "nexttab": "ctrl+Page_Down", "prevtab": "ctrl+Page_Up", "reload": "F5",
+    "nexttab": "ctrl+Page_Down", "prevtab": "ctrl+Page_Up", "reload": "F5", "address": "ctrl+l",
 }
 
 # words people put in front of a command
@@ -52,7 +52,8 @@ _SEARCH = re.compile(
 
 _PATTERNS = [
     (rf"(?:(?:go|switch)(?: back)?(?: to)? )?{_WORKSPACE} {_NUM}", "workspace"),
-    (rf"move (?:this|it|window|this window) (?:to )?{_WORKSPACE} {_NUM}", "move"),
+    (rf"(?:move|send) (?:this|it|window|this window) (?:to )?{_WORKSPACE} {_NUM}", "move"),
+    (rf"(?:move|send) (?:this|it|window|this window) to (?:the )?(next|previous) {_WORKSPACE}", "winmove"),
     (r"close (?:this|window|this window)", "close"),
     (r"(?:go )?back(?:(?: to)?(?: the)? previous page| one page)?", "back"),
     (r"(?:go )?forward", "forward"),
@@ -68,8 +69,10 @@ _PATTERNS = [
     (r"(?:scroll|go) (?:to )?(?:the )?(top|bottom)(?: of (?:the |this )?page)?", "edge"),
     (r"(?:hit )?(enter)", "press"),
     (r"volume (up|down)", "volume"),
+    (r"louder|(?:turn|raise|bring) (?:the )?(?:volume |it )?up(?: a bit)?|raise the volume", "volume_up"),
+    (r"quieter|(?:turn|lower|bring) (?:the )?(?:volume |it )?down(?: a bit)?|lower the volume", "volume_down"),
     (r"(?:un)?mute(?: audio| sound)?", "volume_mute"),
-    (r"pause|resume|play", "pause"),
+    (r"(?:pause|resume|play)(?: the)?(?: music| song| video| track| media| playback)?", "pause"),
     (r"stop(?: it| that| now)?(?: stop(?: it| that| now)?)*", "stop"),
     # ways of saying "I am done": same as stop, it goes to sleep
     (r"(?:go to )?sleep|that(?: s| is)? (?:all|it|enough)|never ?mind|cancel|enough|good ?bye|bye|be quiet"
@@ -84,6 +87,7 @@ _PATTERNS = [
     (r"zoom (in|out)", "zoom"),
     (r"reset zoom|zoom reset|actual size|zoom normal", "zoom_reset"),
     (r"(?:set )?(?:the )?volume (?:to |at )?(\d{1,3})(?: percent)?", "volume_to"),
+    (r"(?:set )?(?:the )?brightness (?:to |at )?(\d{1,3})(?: percent)?", "brightness_to"),
     (r"(?:take (?:a )?)?screenshot", "screenshot"),
     (r"what(?: s| is)? the time(?: is it)?|what time is it(?: now)?", "info_time"),
     (r"what(?: s| is)?(?: the)? (?:date|day)(?: is it| it is)?(?: today)?|what day is it(?: today)?|today s date", "info_date"),
@@ -99,9 +103,20 @@ _PATTERNS = [
     (r"(?:open |show )?(?:the )?(?:dev|developer) tools", "app_devtools"),
     (r"(?:go to )?(?:the )?last tab", "app_lasttab"),
     (r"(?:go to |switch to )?tab (one|two|three|four|five|six|seven|eight|[1-8])", "tabn"),
+    (r"lock(?: the| my)?(?: screen| computer| laptop| pc)?|lock it", "lock"),
+    (rf"(?:go to |switch to )?(?:the )?next {_WORKSPACE}|{_WORKSPACE} next", "wop_next_workspace"),
+    (rf"(?:go to |switch to )?(?:the )?previous {_WORKSPACE}|{_WORKSPACE} previous", "wop_previous_workspace"),
+    (r"(?:next|switch) window|alt ?tab", "wop_next_window"),
+    (r"previous window", "wop_previous_window"),
+    (r"(?:make (?:this|it|this window) )?float(?:ing)?(?: this| it)?(?: window)?", "wop_float_on"),
+    (r"(?:tile|un ?float)(?: this| it)?(?: window)?|make (?:this|it|this window) tiled?", "wop_float_off"),
+    (r"toggle (?:window )?float(?:ing)?(?: mode)?", "wop_float_toggle"),
+    (r"maxim[iy]ze(?: this| it)?(?: window)?|make (?:this|it)(?: window)? maxim[iy]zed", "wop_maximize"),
+    (r"(?:focus|select|go to)(?: the)? (?:address|url|location) bar", "address"),
+    (r"(page up|page down)", "press"),
     (r"open (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "open"),
     (r"(?:switch|go|jump) to (?:(?:the|a|an|my) )?(\S+(?: \S+){0,2})", "switch"),  # only an app that is already open
-    (r"press (.+)", "press"),
+    (r"(?:press|hit) (.+)", "press"),
 ]
 
 
@@ -191,6 +206,14 @@ def _match(text: str) -> Action | None:
             arg = _DIRECTIONS[arg]
         elif name == "volume":
             arg = "5%+" if arg == "up" else "5%-"
+        elif name in ("volume_up", "volume_down"):
+            return Action("volume", "5%+" if name == "volume_up" else "5%-")
+        elif name.startswith("wop_"):
+            return Action("window", name.removeprefix("wop_"))
+        elif name == "winmove":
+            return Action("window", f"move_{arg}_workspace")
+        elif name == "brightness_to":
+            return Action("brightness", f"{max(1, min(int(arg), 100))}%")
         elif name == "volume_mute":
             return Action("volume", "toggle")
         elif name in ("media_next", "media_previous"):
@@ -258,7 +281,8 @@ def match_all(text: str) -> Chain | None:
     it starts with something only the AI can do, or it holds stop, or a chain of more than four fast commands.
     Typing and searching never follow an open (the page may not be ready), so the AI takes the wheel there."""
     whole = match(text)
-    if whole and not (whole.name in ("open", "switch", "close_app") and re.search(r"\b(?:and|then)\b", whole.arg)):
+    joined = bool(re.search(r"\b(?:and|then)\b", whole.arg) or "," in text) if whole else False
+    if whole and not (whole.name in ("open", "switch", "close_app") and joined):
         return None
     cuts, start = [], 0  # where each part begins and ends in the original words
     for m in _JOINERS.finditer(text):
@@ -270,6 +294,8 @@ def match_all(text: str) -> Chain | None:
     for begin, end in cuts:
         part = text[begin:end]
         action = match(part)
+        if action is None and steps and steps[-1][0].name == "open":
+            action = _bare_open(part)
         if action and action.name in _CONTROL:
             return None  # "workspace 2 and stop": the AI is never told to stop
         if action is None or action.name in _NEVER_CHAINED or (opened and action.name in _NEEDS_READY):
@@ -280,6 +306,15 @@ def match_all(text: str) -> Chain | None:
     if not steps or (not rest and len(steps) < 2) or len(steps) > MAX_STEPS:
         return None
     return Chain(steps, rest)
+
+
+def _bare_open(part: str) -> Action | None:
+    """"open the terminal and files": a bare app or site name after an open is another open. Anything that is not an
+    installed app or a known site ("play lofi") is left for the AI."""
+    said = part.strip(" .!?,")
+    if len(said.split()) > 3 or not (action := match(f"open {said}")) or action.name != "open":
+        return None
+    return action if desktop.knows_app(action.arg) or action.arg.lower() in _SITES else None
 
 
 def _misheard_workspace(said: str) -> Action | None:
@@ -370,6 +405,10 @@ def execute(action: Action) -> bool | str:
         return _info(action.arg)
     if action.name == "screenshot":
         return _screenshot()
+    if action.name == "window":
+        return desktop.window_op(action.arg)
+    if action.name == "lock":
+        return desktop.lock_screen()
     if action.name == "open":
         return desktop.open_app(action.arg) or _open_site(action.arg)
     if action.name == "switch":

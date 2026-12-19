@@ -366,9 +366,73 @@ def test_the_start_runs_here_and_the_rest_goes_to_the_ai(text, names, rest):
     assert [a.name for a, _ in chain.steps] == names and chain.rest == rest
 
 
-def test_open_x_and_y_runs_the_open_and_leaves_the_rest_to_the_ai():
-    chain = fastlane.match_all("open terminal and files")
-    assert [a.name for a, _ in chain.steps] == ["open"] and chain.rest == "files"
+@pytest.mark.parametrize("text,args", [
+    ("open terminal and files", ["terminal", "files"]),
+    ("open the terminal and the browser", ["terminal", "browser"]),
+    ("open firefox, spotify", ["firefox", "spotify"]),
+    ("open the browser and github", ["browser", "github"]),  # a well-known site counts too
+])
+def test_a_bare_app_name_after_an_open_is_another_open(text, args):
+    chain = fastlane.match_all(text)
+    assert [(a.name, a.arg) for a, _ in chain.steps] == [("open", arg) for arg in args] and chain.rest == ""
+
+
+def test_a_word_that_is_no_app_after_an_open_stays_with_the_ai():
+    chain = fastlane.match_all("open the terminal and lofi")
+    assert [a.arg for a, _ in chain.steps] == ["terminal"] and chain.rest == "lofi"
+
+
+@pytest.mark.parametrize("text,action", [
+    ("move window to the next workspace", Action("window", "move_next_workspace")),
+    ("send this to the previous workspace", Action("window", "move_previous_workspace")),
+    ("send this to workspace 4", Action("move", "4")),
+    ("make this window float", Action("window", "float_on")),
+    ("float", Action("window", "float_on")),
+    ("tile this window", Action("window", "float_off")),
+    ("unfloat", Action("window", "float_off")),
+    ("toggle floating", Action("window", "float_toggle")),
+    ("maximize this window", Action("window", "maximize")),
+    ("next window", Action("window", "next_window")),
+    ("alt tab", Action("window", "next_window")),
+    ("previous window", Action("window", "previous_window")),
+    ("next workspace", Action("window", "next_workspace")),
+    ("go to the previous workspace", Action("window", "previous_workspace")),
+    ("lock the screen", Action("lock")),
+    ("lock my computer", Action("lock")),
+    ("louder", Action("volume", "5%+")),
+    ("turn it down", Action("volume", "5%-")),
+    ("quieter", Action("volume", "5%-")),
+    ("set brightness to 40", Action("brightness", "40%")),
+    ("brightness 0 percent", Action("brightness", "1%")),
+    ("brightness to 250", Action("brightness", "100%")),
+    ("play music", Action("pause")),
+    ("page down", Action("press", "Page_Down")),
+    ("hit space", Action("press", "space")),
+    ("focus the address bar", Action("browser", "ctrl+l")),
+])
+def test_everyday_window_and_system_commands(text, action):
+    assert match(text) == action
+
+
+@pytest.mark.parametrize("text", ["toggle the lights", "lock in the changes", "next windows update", "floating point"])
+def test_near_misses_are_not_taken(text):
+    assert match(text) is None
+
+
+def test_window_actions_and_lock_reach_the_desktop(monkeypatch):
+    seen = []
+    monkeypatch.setattr(fastlane.desktop, "window_op", lambda op: seen.append(op) or True)
+    monkeypatch.setattr(fastlane.desktop, "lock_screen", lambda: seen.append("lock") or True)
+    assert fastlane.execute(Action("window", "float_on")) is True
+    assert fastlane.execute(Action("lock")) is True
+    assert seen == ["float_on", "lock"]
+
+
+def test_a_desktop_without_the_action_hands_it_to_the_ai(monkeypatch):
+    monkeypatch.setattr(fastlane.desktop, "window_op", lambda op: False)
+    monkeypatch.setattr(fastlane.desktop, "lock_screen", lambda: False)
+    assert fastlane.execute(Action("window", "maximize")) is False
+    assert fastlane.execute(Action("lock")) is False
 
 
 @pytest.mark.parametrize("said,url", [

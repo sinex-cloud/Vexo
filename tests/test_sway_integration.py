@@ -155,3 +155,11 @@ def test_close_window_closes_the_focused_window_on_a_real_compositor(session, mo
     victim = session("vexo-victim")
     assert tools.close_window() == "closed"
     _until(lambda: not any(w["address"] == victim["address"] for w in sway.windows()))
+
+def test_window_actions_run_on_a_real_compositor(session):
+    session("vexo-one")
+    session("vexo-two")
+    for op in ("float_on", "float_off", "float_toggle", "float_toggle", "previous_window", "next_window",
+               "next_workspace", "previous_workspace"):
+        assert sway.window_op(op) is True, op
+    assert sway.window_op("maximize") is False  # sway has none: the AI takes it

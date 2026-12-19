@@ -88,3 +88,35 @@ def test_a_dispatcher_hyprland_refuses_is_an_error(hyprctl):
     hyprland.syntax()
     with pytest.raises(RuntimeError, match="hyprctl"):
         hyprland.dispatch("not.lua()", "not legacy")
+
+
+@pytest.mark.parametrize("op,lua,legacy", [
+    ("float_on", 'hl.dsp.window.float({ action = "on" })', ["dispatch", "setfloating"]),
+    ("next_window", "hl.dsp.window.cycle_next()", ["dispatch", "cyclenext"]),
+    ("previous_window", "hl.dsp.window.cycle_next({ next = false })", ["dispatch", "cyclenext", "prev"]),
+    ("next_workspace", 'hl.dsp.focus({ workspace = "m+1" })', ["dispatch", "workspace", "m+1"]),
+    ("move_previous_workspace", 'hl.dsp.window.move({ workspace = "r-1" })', ["dispatch", "movetoworkspace", "r-1"]),
+    ("maximize", 'hl.dsp.window.fullscreen({ mode = "maximized" })', ["dispatch", "fullscreen", "1"]),
+])
+def test_window_actions_are_sent_in_the_syntax_this_hyprland_takes(hyprctl, op, lua, legacy):
+    seen = hyprctl("lua")
+    assert desktop.window_op(op) is True and seen()[-1] == ["dispatch", lua]
+    hyprland._syntax = None
+    seen = hyprctl("legacy")
+    assert desktop.window_op(op) is True and seen()[-1] == legacy
+
+
+def test_an_action_hyprland_does_not_have_is_not_run():
+    assert desktop.window_op("shake") is False
+
+
+def test_lock_prefers_omarchys_lock_then_the_session_lock(monkeypatch):
+    started = []
+    monkeypatch.setattr(desktop.process, "start", started.append)
+    monkeypatch.setattr(desktop.shutil, "which", lambda tool: tool if tool == "omarchy-system-lock" else None)
+    assert desktop.lock_screen() is True and started == [["omarchy-system-lock"]]
+    started.clear()
+    monkeypatch.setattr(desktop.shutil, "which", lambda tool: tool if tool == "loginctl" else None)
+    assert desktop.lock_screen() is True and started == [["loginctl", "lock-session"]]
+    monkeypatch.setattr(desktop.shutil, "which", lambda tool: None)
+    assert desktop.lock_screen() is False

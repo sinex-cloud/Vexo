@@ -100,3 +100,20 @@ def focus_direction(d: str) -> None:
 
 def move_cursor_to(x: int, y: int) -> None:
     _command(f"seat seat0 cursor set {int(x)} {int(y)}")
+
+
+_OPS = {  # a window or workspace action -> the sway command (no "maximize": sway has none)
+    "float_on": "floating enable", "float_off": "floating disable", "float_toggle": "floating toggle",
+    "next_window": "focus next", "previous_window": "focus prev",
+    "next_workspace": "workspace next_on_output", "previous_workspace": "workspace prev_on_output",
+    "move_next_workspace": "move container to workspace next_on_output",
+    "move_previous_workspace": "move container to workspace prev_on_output",
+}
+
+
+def window_op(op: str) -> bool:
+    """Runs one of the actions above. False if this compositor does not have it."""
+    if op not in _OPS:
+        return False
+    _command(_OPS[op])
+    return True

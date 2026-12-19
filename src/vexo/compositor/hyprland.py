@@ -79,3 +79,25 @@ def focus_direction(d: str) -> None:
 def move_cursor_to(x: int, y: int) -> None:
     """x, y are layout coordinates (the focused monitor's origin already added)."""
     dispatch(f"hl.dsp.cursor.move({{ x = {x}, y = {y} }})", f"movecursor {x} {y}")
+
+
+_OPS = {  # a window or workspace action -> (Lua dispatcher, classic dispatcher)
+    "float_on": ('hl.dsp.window.float({ action = "on" })', "setfloating"),
+    "float_off": ('hl.dsp.window.float({ action = "off" })', "settiled"),
+    "float_toggle": ('hl.dsp.window.float({ action = "toggle" })', "togglefloating"),
+    "maximize": ('hl.dsp.window.fullscreen({ mode = "maximized" })', "fullscreen 1"),
+    "next_window": ("hl.dsp.window.cycle_next()", "cyclenext"),
+    "previous_window": ("hl.dsp.window.cycle_next({ next = false })", "cyclenext prev"),
+    "next_workspace": ('hl.dsp.focus({ workspace = "m+1" })', "workspace m+1"),
+    "previous_workspace": ('hl.dsp.focus({ workspace = "m-1" })', "workspace m-1"),
+    "move_next_workspace": ('hl.dsp.window.move({ workspace = "r+1" })', "movetoworkspace r+1"),
+    "move_previous_workspace": ('hl.dsp.window.move({ workspace = "r-1" })', "movetoworkspace r-1"),
+}
+
+
+def window_op(op: str) -> bool:
+    """Runs one of the actions above. False if this compositor does not have it."""
+    if op not in _OPS:
+        return False
+    dispatch(*_OPS[op])
+    return True

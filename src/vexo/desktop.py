@@ -1,6 +1,7 @@
 """Every call that looks at or controls the desktop."""
 
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -49,6 +50,21 @@ def close_window() -> None:
 
 def fullscreen() -> None:
     compositor.current().fullscreen()
+
+
+def window_op(op: str) -> bool:
+    """A window or workspace action by name (float_on, maximize, next_window, next_workspace, ...). False if the
+    compositor has no such action, so the caller can leave it to the AI."""
+    return compositor.current().window_op(op)
+
+
+def lock_screen() -> bool:
+    """Lock the screen with Omarchy's lock when it is there, else the session's own. False if neither exists."""
+    for argv in (["omarchy-system-lock"], ["loginctl", "lock-session"]):
+        if shutil.which(argv[0]):
+            process.start(argv)
+            return True
+    return False
 
 
 def focus_direction(d: str) -> None:
@@ -300,6 +316,11 @@ def close_app(name: str) -> bool:
     focus_window(mine[0]["address"])
     close_window()
     return True
+
+
+def knows_app(name: str) -> bool:
+    """True if `name` is an installed app (or a kind of app, like "browser") that open_app can find."""
+    return _find_app(name) is not None
 
 
 def search(text: str, new_tab: bool = False) -> None:

@@ -31,3 +31,11 @@ def no_custom_commands(monkeypatch):
     from vexo import fastlane
 
     monkeypatch.setattr(fastlane, "_CUSTOM", {})
+
+
+@pytest.fixture(autouse=True)
+def fixed_apps(monkeypatch):
+    """Whichever apps are installed on the developer's machine, tests know the same few."""
+    from vexo import desktop
+
+    monkeypatch.setattr(desktop, "knows_app", lambda name: name.lower() in {"terminal", "files", "browser", "spotify", "firefox"})
