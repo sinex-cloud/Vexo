@@ -127,9 +127,11 @@ def test_addressed_fast_commands_work_while_claude_is_busy():
     assert r.ran == ["volume"] and len(jobs) == 1  # a fast command does not cancel Claude
 
 
-def test_saying_just_vexo_wakes_it():
+def test_saying_just_hey_vexo_wakes_it_and_the_name_alone_does_not():
     r = DaemonRig()
     r.hear("Vexo.")
+    assert not r.daemon.is_open() and r.log == []
+    r.hear("Hey Vexo.")
     assert r.daemon.is_open() and r.log == ["Listening"]
 
 

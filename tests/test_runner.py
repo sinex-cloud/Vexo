@@ -318,3 +318,36 @@ def test_a_service_that_keeps_failing_stops_so_systemd_can_restart_it(monkeypatc
     monkeypatch.setattr(runner, "sentence", always_fails)
     with pytest.raises(SystemExit, match="keeps failing"):
         runner._listen(record=False)
+
+
+def _hear(monkeypatch, pieces):
+    """pieces: (audio length, what it says alone, what the whole thing so far says)."""
+    queue = iter([np.zeros(n, np.int16) for n, _, _ in pieces] + [None])
+    monkeypatch.setattr(audio, "record_utterance", lambda *a, **k: next(queue))
+    alone = {n: t for n, t, _ in pieces}
+    joined = {sum(n for n, _, _ in pieces[:i + 1]): t for i, (_, _, t) in enumerate(pieces)}
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: joined.get(len(pcm)) or alone.get(len(pcm), ""))
+
+
+def test_stop_said_after_a_half_sentence_cancels_it_instead_of_joining_it(monkeypatch):
+    # a false wake: "Hey Vexo, search for ..." is cut, you say stop, and the AI used to get "search for stop"
+    _hear(monkeypatch, [(16000, "Hey Vexo, search for", "Hey Vexo, search for"),
+                        (8000, "Stop.", "Hey Vexo, search for stop")])
+    pcm, text, *_ = runner.sentence(iter(()), None)
+    assert text == "Stop." and len(pcm) == 8000
+
+
+def test_a_short_continuation_that_is_not_stop_is_still_joined(monkeypatch):
+    _hear(monkeypatch, [(16000, "Hey Vexo, search for", "Hey Vexo, search for"),
+                        (8000, "cats", "Hey Vexo, search for cats")])
+    assert runner.sentence(iter(()), None)[1] == "Hey Vexo, search for cats"
+
+
+def test_a_long_continuation_is_never_checked_for_stop(monkeypatch):
+    # three seconds of speech is a sentence, not a stop: no extra transcription
+    calls = []
+    _hear(monkeypatch, [(16000, "Hey Vexo, search for", "Hey Vexo, search for"),
+                        (48000, "Stop.", "Hey Vexo, search for stop")])
+    real = speech.transcribe
+    monkeypatch.setattr(speech, "transcribe", lambda pcm: calls.append(len(pcm)) or real(pcm))
+    assert runner.sentence(iter(()), None)[1] == "Hey Vexo, search for stop" and 48000 not in calls

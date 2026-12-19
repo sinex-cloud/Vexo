@@ -60,7 +60,7 @@ class Daemon:
     def _sleep(self) -> None:
         """Tell the user when it stops listening without the wake word."""
         if not (self.busy or self.muted) and self.clock() >= self.open_until:
-            self.note('Sleeping. Say "Vexo" to wake me.')
+            self.note('Sleeping. Say "Hey Vexo" to wake me.')
         self._publish()
 
     def is_open(self) -> bool:

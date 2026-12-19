@@ -139,13 +139,13 @@ o.bind("SUPER + ALT + B", "Wake Vexo", "/home/YOU/Vexo/.venv/bin/vexo wake")
 
 ## What you can say
 
-Start with "Hey Vexo" or just "Vexo". For 20 seconds after a command or an answer you can go on without it.
+Start with "Hey Vexo". For 20 seconds after a command or an answer you can go on without it.
 
 | Say | What happens |
 |---|---|
-| "open the browser", "open terminal", "open files", any app name | opens it, or focuses it if it is open |
+| "open the browser", "open terminal", "open files", "open the music player", any app name | opens it, or focuses it if it is open. Vexo reads the apps installed on your machine, including the kind each says it is ("Music Player", "Image Editor") |
 | "workspace three", "move this to workspace five" | switches or moves |
-| "close this", "fullscreen", "focus left", "close Chromium" | window control |
+| "close this", "close the browser", "close Spotify", "fullscreen", "focus left" | window control. Closing never asks |
 | "new tab", "close tab", "next tab", "go back", "reload" | browser |
 | "Google cats", "new tab and search for ..." | web search |
 | "scroll down", "press enter", "press control T", "type hello" | mouse and keys |
@@ -165,7 +165,7 @@ Start with "Hey Vexo" or just "Vexo". For 20 seconds after a command or an answe
 | "Hey Vexo, no, open the other one" | while the AI works: replaces its task, and it knows what it was doing |
 
 It waits for you to finish: 4 seconds after a sentence that stops mid-way ("search for ..."), 1 second after a complete one.
-When the AI asks something, answer "yes" or "no". Before sending, deleting, paying or closing unsaved work it asks first.
+When the AI asks something, answer "yes" or "no". Before sending, deleting, paying or installing it asks first. Closing windows and apps never needs a question.
 
 ### Your own commands
 
@@ -216,7 +216,7 @@ Free models allow few requests (OpenRouter: 20 a minute, 50 a day): enough to tr
 
 Audio is saved only if you start `vexo run --record` (in `~/.local/share/vexo/recordings/`, delete it when done). What you said is
 logged only with `--debug`. The AI has no shell and no file tools, but it can type into an open terminal, and text on the screen could
-try to trick it. Two things are locked in code (see the FAQ): closing and deleting, and running a command in a terminal. Other risky actions are not yet,
+try to trick it. Two things are locked in code (see the FAQ): the Delete key, and running a command in a terminal. Other risky actions are not yet,
 so keep it away from anything you would not let a stranger type.
 
 ## What it runs on
@@ -235,7 +235,7 @@ so keep it away from anything you would not let a stranger type.
 - [x] The V overlay, a cursor that shows where the AI is about to click, steering a running task, your own rules in `~/.config/vexo/instructions.txt`
 - [x] Claude and OpenAI-compatible AIs, `vexo doctor`, validated settings
 - [x] `vexo setup` wizard and install script
-- [x] A lock in code on closing windows, on the close and delete shortcuts, and on running a command in a terminal
+- [x] A lock in code on the Delete key and on running a command in a terminal
 - [x] Your own voice commands (`commands.toml`)
 - [x] Sway support (built and tested on a headless Sway, not yet on a real session)
 - [ ] AUR package
@@ -258,8 +258,8 @@ Looking at the screen uses more of them than plain questions do.
 **Why only Hyprland and Sway?** Moving windows and workspaces is different on every Wayland desktop, so each one needs its own backend.
 Hyprland is done and Sway is built but new. X11 is next, then GNOME and KDE. Screenshots, typing and the AI part would already work on other desktops.
 
-**Can it do something dangerous?** It can click and type like you can. Closing a window and the close and delete shortcuts (`ctrl+w`, `alt+F4`, `Delete` ...)
-are locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it or that the question named, and only when the AI's question named the action ("Close the Files window?").
+**Can it do something dangerous?** It can click and type like you can. The `Delete` key
+is locked in code: they only work after you said "yes" to a question from the AI, and one yes unlocks one action, only for the window that was focused when you said it or that the question named, and only when the AI's question named the action ("Delete the draft?"). Closing a window or an app is not locked: an app asks about unsaved work itself.
 The same goes for pressing Return in a terminal, so the AI can type a command but not run it without your yes (turn this off with `confirm_terminal_commands = false`). Sending, paying and installing are not locked yet:
 Vexo cannot tell from a click or a key what will be sent, so for those the AI is only told to ask first.
 

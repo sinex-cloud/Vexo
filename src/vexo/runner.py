@@ -24,6 +24,13 @@ class Heard(NamedTuple):
     spoken_at: float  # when it started
     ended_at: float  # when you stopped, before any waiting for more
 
+STOP_SECONDS = 2.0  # a "stop" said after a half sentence is short; longer speech is a sentence
+
+
+def _is_stop(text: str) -> bool:
+    return bool((action := fastlane.match(text)) and action.name == "stop")
+
+
 def patience(text: str, awake: bool) -> float:
     """Seconds to wait for you to go on, after this sentence. 0 when it is plainly complete."""
     from vexo import speech, wake
@@ -57,6 +64,8 @@ def sentence(mic, is_speech, wait_for_more=None):
         if more is None:
             break
         ended_at = time.monotonic()  # you went on: this is where you stopped
+        if len(more) <= STOP_SECONDS * audio.RATE and _is_stop(said := speech.transcribe(more)):
+            return Heard(more, said, ended_at - len(more) / audio.RATE, ended_at)  # stop cancels the half sentence
         pcm = np.concatenate([pcm, more])
         text = speech.transcribe(pcm)
     return Heard(pcm, text, spoken_at, ended_at)

@@ -34,7 +34,6 @@ def test_claude_has_window_tools_because_super_shortcuts_fail(monkeypatch):
     monkeypatch.setattr(desktop, "fullscreen", lambda: done.append("full"))
     tools.focus_workspace(1)
     tools.move_window_to_workspace(2)
-    safety.approve()  # closing needs the user's yes
     tools.close_window()
     tools.fullscreen()
     assert done == [("go", 1), ("move", 2), "close", "full"]

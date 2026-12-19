@@ -16,20 +16,22 @@ VOICE_FILE = DATA_DIR / "voice.npy"
 MODEL_FILE = DATA_DIR / "speaker.onnx"
 MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
              "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx")
-_LEADS = {"hey", "hay", "hei", "hi", "hello", "okay", "ok", "yo", "and"}  # "and": Whisper hears a quiet "hey" so
+_LEADS = {"hey", "hay", "hei", "hi"}  # the ways Whisper may write "hey"; nothing else starts the phrase
 _extractor = None
 
 
 def strip_wake(text: str) -> str | None:
-    """The command after the wake phrase ("" if none), or None if not addressed."""
+    """The command after the wake phrase ("" if none), or None if not addressed. Both words are needed ("Hey Vexo"):
+    the name alone, or "okay Vexo", is what people say when they talk about it."""
     *lead, name = settings["wake"].lower().split()
     words = list(re.finditer(r"[\w']+", text))
     if not words:
         return None
-    start = 1 if lead and words[0][0].lower() in _LEADS else 0
-    alone = bool(lead) and start == 0  # just "Vexo": one word, and a closer spelling
-    best, end = (0.66 if alone else 0.65), None  # how close a spelling must be
-    for count in (1,) if alone else (1, 2):  # Whisper may split the name: "vex oh"
+    if lead and words[0][0].lower() not in _LEADS:
+        return None
+    start = 1 if lead else 0
+    best, end = 0.65, None  # how close a spelling must be
+    for count in (1, 2):  # Whisper may split the name: "vex oh"
         part = words[start:start + count]
         if len(part) == count:
             score = SequenceMatcher(None, "".join(w[0] for w in part).lower(), name).ratio()

@@ -1,4 +1,5 @@
-"""A lock in code on actions that cannot be undone: the AI may only take them after you said yes to its question.
+"""A lock in code on actions that cannot be undone (deleting, running a command in a terminal): the AI may only take
+them after you said yes to its question.
 
 The Daemon records your yes here; the tools (a separate process for Claude) read it from a file in the runtime directory."""
 
@@ -13,7 +14,7 @@ _YES = re.compile(
     r"^\W*(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|confirm|confirmed|proceed|please do|correct|affirmative"
     r"|absolutely|definitely|of course|go for it|(close|delete|remove|run|do) (it|that|this))\b", re.I)
 _RISKY_WORDS = re.compile(
-    r"\b(close|closing|delete|deleting|remove|removing|quit|exit|kill|erase|discard|terminate|shut|run|running|execute|executing|command)\b",
+    r"\b(delete|deleting|remove|removing|kill|erase|discard|run|running|execute|executing|command)\b",
     re.I)
 _DELETE_KEYS = {"delete", "kp_delete"}
 _FILLER = {"the", "this", "that", "window", "windows", "close", "closing", "delete", "deleting", "remove", "removing",
@@ -70,14 +71,13 @@ def consume(clock=time.time, window: str = "", about: str = "") -> bool:
 
 
 def risky_keys(keys: str) -> bool:
-    """Shortcuts that close or delete things, whatever the order of the modifiers: ctrl+w and ctrl+q (with any extra
-    modifier), alt+F4, and Delete with or without modifiers."""
-    *mods, key = keys.lower().replace(" ", "").split("+")
-    return key in _DELETE_KEYS or (key in {"w", "q"} and "ctrl" in mods) or (key == "f4" and "alt" in mods)
+    """Shortcuts that delete things: Delete with or without modifiers. Closing a window is not locked: an app asks
+    about unsaved work itself."""
+    return keys.lower().replace(" ", "").split("+")[-1] in _DELETE_KEYS
 
 
 def blocked(action: str) -> str:
     """What the AI is told when it tries a risky action without a yes."""
     return (f"blocked: {action} needs the user's yes first, to a question that names that window. Ask one yes/no "
             "question that ends in '?', naming the app and the window title and saying plainly what you will do "
-            "(close, delete or run), and stop. Only after they say yes, try again.")
+            "(delete or run), and stop. Only after they say yes, try again.")

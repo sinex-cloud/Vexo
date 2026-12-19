@@ -28,7 +28,7 @@ _KEYS = {
     "right": "Right", "page up": "Page_Up", "page down": "Page_Down", "home": "Home", "end": "End",
 }
 
-_BROWSERS = ("chrom", "brave", "firefox", "zen", "vivaldi", "librewolf", "opera", "edge", "helium")
+_BROWSERS = desktop.BROWSER_CLASSES
 _SHORTCUTS = {  # spoken command -> the keys a browser binds
     "back": "alt+Left", "forward": "alt+Right", "newtab": "ctrl+t", "closetab": "ctrl+w",
     "nexttab": "ctrl+Page_Down", "prevtab": "ctrl+Page_Up", "reload": "F5",

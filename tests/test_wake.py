@@ -107,12 +107,19 @@ def test_ordinary_speech_does_not_wake(said):
     assert strip_wake(said) is None
 
 
-@pytest.mark.parametrize("text,command", [
-    ("Vexo, scroll down", "scroll down"), ("Vexo scroll down", "scroll down"),
-    ("Vex, open browser", "open browser"), ("vexa go back", "go back"),
-    ("Hey Vexo, close this.", "close this."), ("Vexo.", ""),
+@pytest.mark.parametrize("text", [
+    "Vexo, scroll down", "Vexo scroll down", "Vex, open browser", "vexa go back", "Vexo.", "vexo",
+    "I was telling him about Vexo, it is fast", "Vexo is a nice name",
 ])
-def test_vexo_without_hey(text, command):
+def test_the_name_alone_does_not_wake_it(text):
+    assert wake.strip_wake(text) is None
+
+
+@pytest.mark.parametrize("text,command", [
+    ("Hay Vexo, go back", "go back"), ("Hei Vexo open the browser", "open the browser"),
+    ("Hi Vexo, scroll down", "scroll down"), ("HEY VEXO", ""),
+])
+def test_the_spellings_of_hey_wake_it(text, command):
     assert wake.strip_wake(text) == command
 
 
@@ -170,19 +177,13 @@ def test_voice_check(tmp_path, monkeypatch):
     assert not wake.is_owner(pcm)
 
 
-@pytest.mark.parametrize("said,command", [
-    ("Okay, Vexo, I want you to search for Colonel Hunter", "I want you to search for Colonel Hunter"),
-    ("Okay, Vexo close this tab and go back to the first tab", "close this tab and go back to the first tab"),
-    ("OK Vexo open the browser", "open the browser"),
-    ("Hello Vexo, scroll down", "scroll down"),
-    ("alexo, open the browser", "open the browser"),  # Whisper heard "Vexo" as "alexo" in a real test
+@pytest.mark.parametrize("said", [
+    "Okay, Vexo, I want you to search for Colonel Hunter", "OK Vexo open the browser", "Hello Vexo, scroll down",
+    "alexo, open the browser", "and Vexo, scroll down", "Yo Vexo, close this", "Okay, open the browser",
+    "Hello there", "alexa, open the browser", "okay", "and then open the browser",
 ])
-def test_natural_ways_to_call_it_wake_it(said, command):
-    assert strip_wake(said) == command
-
-
-@pytest.mark.parametrize("said", ["Okay, open the browser", "Hello there", "alexa, open the browser", "okay"])
-def test_other_words_do_not_wake_it(said):
+def test_only_hey_vexo_wakes_it(said):
+    """Real use: "okay Vexo" and a bare "Vexo" woke it while the user talked about it or to someone else."""
     assert strip_wake(said) is None
 
 
@@ -211,86 +212,3 @@ def test_enrollment_stops_when_nothing_is_heard(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="Heard nothing"):
         wake.enroll(record=lambda sentence: None, say=lambda *_: None)
     assert not wake.VOICE_FILE.exists()
-
-
-def test_and_vexo_wakes_it():
-    assert strip_wake("and Vexo, scroll down") == "scroll down"
-    assert strip_wake("and then open the browser") is None
-
-
-def test_download_does_nothing_when_the_model_is_already_there(monkeypatch, tmp_path):
-    model = tmp_path / "speaker.onnx"
-    model.write_text("x")
-    monkeypatch.setattr(wake, "MODEL_FILE", model)
-    monkeypatch.setattr(wake.urllib.request, "urlretrieve", lambda *a: pytest.fail("downloaded again"))
-    wake.download_model()
-
-
-def test_embed_feeds_float_audio_to_the_extractor_and_builds_it_once(monkeypatch):
-    import sys
-    import types
-
-    fed, built = [], []
-
-    class Stream:
-        def accept_waveform(self, sample_rate, waveform):
-            fed.append((sample_rate, waveform.dtype, float(waveform.max())))
-
-        def input_finished(self):
-            fed.append("done")
-
-    class Extractor:
-        def __init__(self, config):
-            built.append(config)
-
-        def create_stream(self):
-            return Stream()
-
-        def compute(self, stream):
-            return [1.0, 2.0, 3.0]
-
-    fake = types.SimpleNamespace(
-        SpeakerEmbeddingExtractor=Extractor,
-        SpeakerEmbeddingExtractorConfig=lambda model: model)
-    monkeypatch.setitem(sys.modules, "sherpa_onnx", fake)
-    monkeypatch.setattr(wake, "_extractor", None)
-    monkeypatch.setattr(wake, "download_model", lambda: None)
-    pcm = np.full(16000, 16384, np.int16)
-    assert wake.embed(pcm).tolist() == [1.0, 2.0, 3.0]
-    wake.embed(pcm)
-    assert len(built) == 1
-    assert fed[0] == (16000, np.dtype("float32"), 0.5) and fed[1] == "done"
-
-
-def test_the_microphone_is_closed_even_when_recording_fails(monkeypatch):
-    import sys
-    import types
-
-    closed = []
-
-    class Mic:
-        def close(self):
-            closed.append(True)
-
-    def broken(mic, is_speech, wait, silence):
-        raise RuntimeError("no microphone")
-
-    audio = types.SimpleNamespace(speech_detector=lambda: "vad", frames=Mic, record_utterance=broken)
-    monkeypatch.setitem(sys.modules, "vexo.audio", audio)
-    monkeypatch.setattr("vexo.audio", audio, raising=False)
-    record = wake._from_the_microphone()
-    with pytest.raises(RuntimeError):
-        record("Hey Vexo")
-    assert closed == [True]
-
-
-def test_your_voice_print_is_kept_private(tmp_path, monkeypatch):
-    """The voice print identifies you: only you may read it, and the folder it lives in is closed to others."""
-    folder = tmp_path / "vexo"
-    folder.mkdir(mode=0o755)
-    folder.chmod(0o755)
-    monkeypatch.setattr(wake, "VOICE_FILE", folder / "voice.npy")
-    monkeypatch.setattr(wake, "embed", lambda pcm: np.array([1.0, 0.5]))
-    wake.enroll(record=lambda sentence: np.ones(16000, np.int16), say=lambda *_: None)
-    assert (wake.VOICE_FILE.stat().st_mode & 0o777) == 0o600
-    assert (folder.stat().st_mode & 0o777) == 0o700

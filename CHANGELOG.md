@@ -3,6 +3,11 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- "Open the music player", "open the image editor" and similar: Vexo now also knows the kind each installed app says it is (the `GenericName` in its desktop file). If two apps share a kind, it leaves the choice to the AI.
+- Only "Hey Vexo" wakes it (and the spellings of "hey" Whisper writes: hay, hei, hi). The name alone, "Okay Vexo", "Hello Vexo", "and Vexo" and "alexo" used to wake it, and did when you talked about Vexo or to someone else. A very quiet "hey" that Whisper hears as something else will not wake it: say it a little clearer, or re-run `vexo enroll`.
+- Fix: saying "stop" right after a half sentence ("Hey Vexo, search for ...") cancels it. Before, the stop was joined to the sentence and sent to the AI, which started working, and you had to say stop again.
+- "Close the browser", "switch to the browser" and "open the browser" now also find a site the AI opened as an app window, and "close Claude" finds a window by the app's name in its class. These used to fall through to the AI, which was slow. A window's title alone never closes anything.
+- Closing a window or an app no longer needs a "yes": it was slow, and an app asks about unsaved work itself. The code lock now covers only the Delete key and Return in a terminal.
 - Removed "Vexo learns" (saving a task and replaying it) before the first release. It did not work well enough to ship; the AI-free alternatives are the fast commands, chains and your own `commands.toml`. It may come back as a better design.
 - Local model advice: with Ollama use `qwen3-vl:4b-instruct`, not `qwen3-vl:4b`. On an 8 GB laptop GPU the instruct build answered three read-only screen questions in 0.1 to 2.4 s; the thinking build took 13 s and more. Clicking with it was not tried.
 - Faster: "open YouTube", "open GitHub", "open Gmail" and a few other well-known sites open in your default browser locally in about 0.1 s, with no AI. An app with the same name still wins. Only a fixed list of sites is known; anything else goes to the AI as before.
@@ -33,9 +38,7 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - `install.sh`: installs the `vexo` command with `uv tool install` and lists missing system tools (never uses sudo). Dry run tested; the real install from GitHub is not yet tested on a clean machine.
 - Short replies (3 words or fewer, such as "yes") get a softer voice check (`short_threshold`), because one word gives the voice model little to work on.
 - `vexo run --debug` also shows speech that was ignored for lack of the wake phrase.
-- Waking also works with "Okay Vexo", "OK Vexo", "Hello Vexo" and "Yo Vexo", and when Whisper hears the name as "alexo" (both found in real recordings).
 - `vexo enroll` now records short answers ("yes", "no", "stop") and quiet speech too. In a real test a print made only from normal speech missed 6 of 16 quiet "Hey Vexo"; with quiet samples added, the held-out quiet scores rose from a median of 0.42 to 0.57 (leave-one-out on that one session, so optimistic).
-- Waking also works when Whisper hears a quiet "Hey Vexo" as "and Vexo".
 - Models are downloaded only after you agree (`vexo setup`, `vexo download-models`); the service never downloads.
 - `vexo install-overlay`: one command to install the V overlay; the plugin now ships inside the package.
 - `vexo setup`: a guided first run (check, microphone, voice, AI choice, start at login).

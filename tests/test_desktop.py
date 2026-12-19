@@ -151,3 +151,54 @@ def test_other_names_for_a_kind_of_app_find_the_default_app(monkeypatch, said, k
     monkeypatch.setattr(desktop, "_default_app", lambda k, apps: asked.append(k) or desktop.App(k, k + ".desktop"))
     assert desktop._find_app(said).name == kind
     assert asked == [kind]
+
+
+def _rig(monkeypatch, wins, default_browser_id="chromium.desktop"):
+    """A desktop with these windows; the default browser is Chromium."""
+    done = []
+    monkeypatch.setattr(desktop, "list_apps", lambda: [App("Chromium", "chromium.desktop"), App("Spotify", "spotify.desktop")])
+    monkeypatch.setattr(desktop, "_default_app", lambda kind, apps: App("Chromium", default_browser_id))
+    monkeypatch.setattr(desktop, "windows", lambda: wins)
+    monkeypatch.setattr(desktop, "focus_window", lambda a: done.append(("focus", a)))
+    monkeypatch.setattr(desktop, "close_window", lambda: done.append("close"))
+    return done
+
+
+def test_close_the_browser_finds_a_web_app_window_the_app_list_does_not_know(monkeypatch):
+    # the AI opened a site as an app window: its class is not the browser's desktop id
+    done = _rig(monkeypatch, [{"class": "chrome-youtube.com__-Default", "address": "0xaa", "focusHistoryID": 0}])
+    assert desktop.close_app("browser") is True and done == [("focus", "0xaa"), "close"]
+
+
+def test_close_the_browser_closes_the_most_recent_of_several(monkeypatch):
+    done = _rig(monkeypatch, [{"class": "brave-browser", "address": "0xaa", "focusHistoryID": 4},
+                              {"class": "firefox", "address": "0xbb", "focusHistoryID": 2},
+                              {"class": "ghostty", "address": "0xcc", "focusHistoryID": 0}])
+    assert desktop.close_app("browser") is True and done == [("focus", "0xbb"), "close"]
+
+
+def test_close_an_app_by_a_name_found_only_in_the_window_class(monkeypatch):
+    done = _rig(monkeypatch, [{"class": "com.anthropic.Claude", "address": "0xaa", "focusHistoryID": 0}])
+    assert desktop.close_app("claude") is True and done == [("focus", "0xaa"), "close"]
+
+
+def test_a_title_alone_never_closes_a_window(monkeypatch):
+    # "close google docs" must not close a whole browser window because one tab has that title
+    done = _rig(monkeypatch, [{"class": "brave-browser", "title": "Google Docs - Brave", "address": "0xaa", "focusHistoryID": 0}])
+    assert desktop.close_app("google docs") is False and done == []
+
+
+def test_a_short_name_matches_no_window_class(monkeypatch):
+    done = _rig(monkeypatch, [{"class": "org.gnome.Nautilus", "address": "0xaa", "focusHistoryID": 0}])
+    assert desktop.close_app("it") is False and desktop.close_app("go") is False and done == []
+
+
+def test_switch_to_the_browser_also_finds_a_web_app_window(monkeypatch):
+    done = _rig(monkeypatch, [{"class": "chrome-youtube.com__-Default", "address": "0xaa", "focusHistoryID": 2}])
+    assert desktop.switch_to_app("browser") is True and done == [("focus", "0xaa")]
+
+
+def test_open_the_browser_focuses_a_web_app_window_instead_of_launching_another(monkeypatch):
+    done = _rig(monkeypatch, [{"class": "chrome-youtube.com__-Default", "address": "0xaa", "focusHistoryID": 2}])
+    monkeypatch.setattr(desktop, "launch_app", lambda app: done.append("LAUNCHED"))
+    assert desktop.open_app("browser") is True and done == [("focus", "0xaa")]

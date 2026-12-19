@@ -73,7 +73,7 @@ def type_text(text: str) -> list:
 def press_keys(keys: str) -> list:
     """Press a key or app shortcut, for example Return, ctrl+l, ctrl+shift+t. Returns the screen afterwards.
     Desktop (super) shortcuts do not work: use the window and workspace tools.
-    Shortcuts that close or delete need the user's yes first, and so does Return in a terminal."""
+    The Delete key needs the user's yes first, and so does Return in a terminal."""
     if safety.risky_keys(keys) and not safety.consume(window=desktop.active_address(), about=desktop.active_text()):
         return [safety.blocked(f"pressing {keys}")]
     if _runs_a_command(keys) and (stopped := _command_needs_a_yes("running a command in the terminal")):
@@ -116,9 +116,7 @@ def move_window_to_workspace(number: int) -> str:
 
 @server.tool()
 def close_window() -> str:
-    """Close the focused window. Needs the user's yes first."""
-    if not safety.consume(window=desktop.active_address(), about=desktop.active_text()):
-        return safety.blocked("closing the window")
+    """Close the focused window."""
     desktop.close_window()
     return "closed"
 

@@ -1,5 +1,6 @@
 """Every call that looks at or controls the desktop."""
 
+import re
 import subprocess
 import sys
 import time
@@ -243,9 +244,31 @@ def _find_app(name: str) -> App | None:
     return _default_app(key, apps) if key in _DEFAULT_APPS else match_app(key, apps, cutoff=0.8)
 
 
+BROWSER_CLASSES = ("chrom", "brave", "firefox", "zen", "vivaldi", "librewolf", "opera", "edge", "helium")
+_KIND_CLASSES = {  # window classes that belong to a kind of app: a site opened as an app has a class of its own
+    "browser": BROWSER_CLASSES,
+    "terminal": ("alacritty", "kitty", "foot", "ghostty", "wezterm", "xterm", "konsole", "terminal", "terminator", "ptyxis"),
+    "files": ("nautilus", "thunar", "dolphin", "nemo", "pcmanfm", "folio"),
+}
+
+
 def _windows_of(app: App) -> list[dict]:
     ids = {app.desktop_id.removesuffix(".desktop").lower(), app.name.lower()}
     return [w for w in windows() if w.get("class", "").lower() in ids]
+
+
+def _windows_for(name: str, app: App | None) -> list[dict]:
+    """The open windows of what you named, most recently used first: by the app's own class, else by the kind of app
+    ("the browser" also means a site opened as an app), else by the name inside the class. Never by title: closing
+    "google docs" must not close a whole browser window because one tab has that title."""
+    key = _KIND_ALIASES.get(name.strip().lower(), name.strip().lower())
+    found = _windows_of(app) if app else []
+    if not found and key in _KIND_CLASSES:
+        found = [w for w in windows() if any(c in w.get("class", "").lower() for c in _KIND_CLASSES[key])]
+    squeezed = re.sub(r"\W", "", key)
+    if not found and len(squeezed) >= 3:
+        found = [w for w in windows() if squeezed in re.sub(r"\W", "", w.get("class", "").lower())]
+    return sorted(found, key=lambda w: w.get("focusHistoryID", 99))
 
 
 def open_app(name: str) -> bool:
@@ -253,7 +276,7 @@ def open_app(name: str) -> bool:
     app = _find_app(name)
     if app is None:
         return False
-    if mine := _windows_of(app):
+    if mine := _windows_for(name, app):
         focus_window(mine[0]["address"])
     else:
         launch_app(app)
@@ -262,21 +285,19 @@ def open_app(name: str) -> bool:
 
 def switch_to_app(name: str) -> bool:
     """Focus the app's most recently used window. False if the app is unknown or has no window (it is not launched)."""
-    app = _find_app(name)
-    mine = _windows_of(app) if app else []
+    mine = _windows_for(name, _find_app(name))
     if not mine:
         return False
-    focus_window(min(mine, key=lambda w: w.get("focusHistoryID", 99))["address"])
+    focus_window(mine[0]["address"])
     return True
 
 
 def close_app(name: str) -> bool:
     """Close the app's most recently used window. False if unknown or not open."""
-    app = _find_app(name)
-    mine = _windows_of(app) if app else []
+    mine = _windows_for(name, _find_app(name))
     if not mine:
         return False
-    focus_window(min(mine, key=lambda w: w.get("focusHistoryID", 99))["address"])
+    focus_window(mine[0]["address"])
     close_window()
     return True
 
