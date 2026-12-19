@@ -72,9 +72,9 @@ The teal boxes run on your laptop. The violet ones are the only part that may ta
 
 A small overlay under the bar, made of seven sound bars in the shape of a V. It is hidden while Vexo sleeps, appears when you wake it and shows what Vexo is doing:
 
-<p align="center"><img src="docs/assets/states.svg" alt="The five states of the V: asleep, listening, working, asking, muted" width="100%"></p>
+<p align="center"><img src="docs/assets/overlay-live.png" alt="Real screenshots of the overlay on Omarchy: asleep (nothing shown), listening, working, asking, a reply, and the cursor that shows where the AI is about to click" width="80%"></p>
 
-<p align="center"><img src="docs/assets/marker.svg" alt="Illustration: a cursor arrow glides onto the button the AI is about to click, while the V says Working" width="100%"></p>
+<sub>Real screenshots of the overlay on an Omarchy desktop, not mock-ups.</sub>
 
 While the AI works, the V names the current action ("Clicking", "Opening firefox"). Replies and errors appear there too, so
 there are no popups. It ignores clicks and hides when Vexo is not running. It needs Omarchy; without it replies show as desktop popups.
