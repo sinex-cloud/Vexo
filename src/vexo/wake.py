@@ -92,15 +92,27 @@ def _unit(v: np.ndarray) -> np.ndarray:
 SHORT_WORDS = 3  # a wake or a reply this short is judged by short_wake_threshold or short_threshold
 
 
+def voice_score(pcm: np.ndarray) -> float | None:
+    """How much this audio sounds like the enrolled voice (about 0 to 1), or None if no voice is enrolled."""
+    if not VOICE_FILE.exists():
+        return None
+    return float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
+
+
+def wake_threshold(heard: str) -> float:
+    """The score a wake needs. "Hey Vexo" alone is a second of speech, which the voice model scores lower."""
+    threshold = settings["speaker_threshold"]
+    if 0 < len(heard.split()) <= SHORT_WORDS:
+        threshold = min(threshold, settings["short_wake_threshold"])
+    return threshold
+
+
 def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
     """True when no voice has been enrolled. A follow-up is a sentence spoken while awake."""
-    if not VOICE_FILE.exists():
+    if (score := voice_score(pcm)) is None:
         return True
-    score = float(_unit(np.load(VOICE_FILE)) @ _unit(embed(pcm)))
     if not follow_up:
-        threshold = settings["speaker_threshold"]
-        if 0 < len(heard.split()) <= SHORT_WORDS:  # "Hey Vexo" alone is a second of speech: the voice model scores it lower
-            threshold = min(threshold, settings["short_wake_threshold"])
+        threshold = wake_threshold(heard)
     else:  # a word or two gives the voice model little to work on, so a short reply is judged more gently
         threshold = settings["follow_up_threshold"]
         if 0 < len(heard.split()) <= SHORT_WORDS:
@@ -126,7 +138,7 @@ ENROLL_QUIET = [  # a voice print made only from normal speech missed 6 of 16 qu
 ]
 
 
-def _from_the_microphone():
+def from_the_microphone():
     """A function that records one sentence from the microphone."""
     from vexo import audio
 
@@ -145,7 +157,7 @@ def _from_the_microphone():
 def enroll(record=None, say=print) -> None:
     """Saves your voice print: the mean of your voice in normal speech, short answers and quiet speech."""
     embed(np.zeros(16000, np.int16))  # load the model before recording starts
-    record = record or _from_the_microphone()
+    record = record or from_the_microphone()
     prompts = [(s, "") for s in ENROLL_NORMAL] + [(s, "quietly") for s in ENROLL_QUIET]
     prints = []
     for n, (sentence, how) in enumerate(prompts, 1):

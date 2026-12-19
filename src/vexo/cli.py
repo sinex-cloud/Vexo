@@ -142,6 +142,16 @@ def cmd_status() -> None:
     print(f"provider: {settings['provider']} ({model})")
 
 
+def cmd_mic_check() -> None:
+    import numpy as np
+
+    from vexo import miccheck, speech, wake
+
+    speech.load()
+    wake.embed(np.zeros(16000, np.int16))  # load the voice model before the first prompt
+    miccheck.run(wake.from_the_microphone(), speech.transcribe)
+
+
 def _version() -> str:
     from importlib.metadata import PackageNotFoundError, version
 
@@ -166,6 +176,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("wake", help="make the running Vexo listen now, without the wake phrase (bind it to a key)")
     sub.add_parser("status", help="show whether Vexo is running and what it is doing")
     sub.add_parser("mic", help="check the microphone level for 5 seconds")
+    sub.add_parser("mic-check", help="say 'Hey Vexo' 10 times and see how often it would wake, and why not")
     doc = sub.add_parser("doctor", help="check that everything Vexo needs is installed and working")
     doc.add_argument("--json", action="store_true", help="print the results as JSON")
     install = sub.add_parser("install-service", help="start Vexo at every login (a systemd user service)")
@@ -216,6 +227,8 @@ def main(argv: list[str] | None = None) -> None:
         cmd_status()
     elif args.cmd == "mic":
         cmd_mic()
+    elif args.cmd == "mic-check":
+        cmd_mic_check()
     elif args.cmd == "enroll":
         from vexo import wake
 

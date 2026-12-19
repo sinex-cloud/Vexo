@@ -91,7 +91,7 @@ uv run vexo setup       # checks everything, tests the mic, records your voice, 
 uv run vexo run         # or try it in a terminal. Say "Hey Vexo, open the browser". Ctrl+C quits
 ```
 
-`vexo setup` asks before each step and tells you how to fix anything missing. The same steps one by one: `vexo doctor`, `vexo download-models`, `vexo mic`, `vexo enroll`.
+`vexo setup` asks before each step and tells you how to fix anything missing. The same steps one by one: `vexo doctor`, `vexo download-models`, `vexo mic`, `vexo enroll`, `vexo mic-check`.
 The first run downloads two models after asking (the speech model, 150 to 500 MB, and the voice-check model, 26 MB). Nothing is downloaded without your yes, and the background service never downloads: it only tells you to run `vexo setup`.
 
 <details>
@@ -314,7 +314,7 @@ Your own rules for the AI go in `~/.config/vexo/instructions.txt` (up to 2000 ch
 | You see | Why | Fix |
 |---|---|---|
 | `GPU unavailable, using the CPU` | The NVIDIA libraries are not installed. Vexo still works, a little slower (about 0.3 s with `base.en`, 0.9 s with `small.en` on a 20-core laptop). | Optional, about 2 GB: `./install.sh --gpu`, or `uv sync --extra gpu` in a clone of the repo. |
-| It ignores you (`voice match 0.3x (ignored)` in the log) | Your voice scores below `speaker_threshold`, often with a different mic or a noisy room. | Run `vexo enroll` again in the same place you use it. It records normal, short and quiet speech, so quiet "Hey Vexo" scores like normal speech. Or lower `speaker_threshold` a little. |
+| It ignores you (`voice match 0.3x (ignored)` in the log) | Your voice scores below `speaker_threshold`, often with a different mic or a noisy room. | Run `vexo enroll` again in the same place you use it. It records normal, short and quiet speech, so quiet "Hey Vexo" scores like normal speech. Then run `vexo mic-check`: you say "Hey Vexo" ten times and it tells you how many woke it, what the speech model heard when it did not, and what to change. |
 | Other people can wake it | The threshold is too low. | Raise `speaker_threshold`, then `vexo enroll` again. |
 | Clicks and keys do nothing | The `ydotool` daemon is not running. | `systemctl --user enable --now ydotool` (without systemd, start `ydotoold` with your init system) |
 | No V on screen | The overlay is not installed or the shell has not loaded it. | `vexo install-overlay --now` (Omarchy only; elsewhere replies are desktop popups). |
@@ -329,6 +329,7 @@ Still stuck? `vexo doctor --json` output helps a lot in a bug report.
 
 ```bash
 vexo doctor          # is everything installed and working? says how to fix what is not
+vexo mic-check       # say "Hey Vexo" 10 times: how often it wakes, why not, what to change
 vexo doctor --json   # the same, for scripts and bug reports
 vexo config          # the settings in use, and mistakes in your config file
 vexo run --debug     # also log what you said (normally it is never logged)
