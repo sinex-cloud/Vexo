@@ -181,6 +181,20 @@ Start with "Hey Vexo". For 20 seconds after a command or an answer you can go on
 | "stop" | always handled here, never sent to the AI |
 
 It waits for you to finish: 4 seconds after a sentence that stops mid-way ("search for ..."), half a second after a complete one.
+
+## How fast is it?
+
+| Step | Time |
+|---|---|
+| Speech to text on an NVIDIA GPU | about 0.05 s |
+| The voice check | about 0.05 s |
+| Speech to text on the CPU (`base.en` / `small.en`) | median 0.3 s / 0.9 s |
+| A command Vexo runs itself, from the moment you stop talking | median **0.2 s** (130 commands) |
+| A command the AI runs (Claude, sonnet), from the moment you stop talking | median **3.0 s**, slowest tenth 7.0 s (184 commands) |
+
+One laptop (Omarchy, NVIDIA GPU), read from its own service log over three days of real use. The AI numbers include
+tasks of many steps, so they are an average of easy and hard. Yours will differ: run
+`journalctl --user -u vexo --no-pager | uv run python bench/latency.py` to get your own.
 When the AI asks something, answer "yes" or "no". Before sending, deleting, paying or installing it asks first. Closing windows and apps never needs a question.
 
 ### Your own commands
