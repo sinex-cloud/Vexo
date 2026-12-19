@@ -351,3 +351,61 @@ def test_a_long_continuation_is_never_checked_for_stop(monkeypatch):
     real = speech.transcribe
     monkeypatch.setattr(speech, "transcribe", lambda pcm: calls.append(len(pcm)) or real(pcm))
     assert runner.sentence(iter(()), None)[1] == "Hey Vexo, search for stop" and 48000 not in calls
+
+
+@pytest.fixture
+def started(monkeypatch, tmp_path):
+    """run() with the listening loop and signal handlers replaced; records what it set up."""
+    import signal
+
+    from vexo import models
+
+    seen = {"signals": {}, "listened": []}
+    monkeypatch.setattr(models, "ensure", lambda *a: True)
+    monkeypatch.setattr(runner, "_listen", lambda record: seen["listened"].append(record))
+    monkeypatch.setattr(runner, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(signal, "signal", lambda sig, handler: seen["signals"].__setitem__(sig, handler))
+    return seen
+
+
+def test_run_stops_with_a_clear_message_when_the_models_are_missing(monkeypatch):
+    from vexo import models
+
+    monkeypatch.setattr(models, "ensure", lambda *a: False)
+    with pytest.raises(SystemExit, match="the models are missing"):
+        runner.run()
+
+
+def test_run_listens_and_leaves_no_state_behind(started):
+    runner.run(record=True)
+    assert started["listened"] == [True]
+    assert not status.state_file().exists() and not status.pid_file().exists()
+
+
+def test_run_leaves_no_pid_behind_even_when_listening_crashes(started, monkeypatch):
+    def crash(record):
+        assert status.pid_file().exists()  # it was written before listening began
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(runner, "_listen", crash)
+    with pytest.raises(RuntimeError, match="boom"):
+        runner.run()
+    assert not status.pid_file().exists()
+
+
+def test_a_systemd_stop_exits_cleanly(started):
+    import signal
+
+    runner.run()
+    with pytest.raises(SystemExit) as stopped:
+        started["signals"][signal.SIGTERM](signal.SIGTERM, None)
+    assert stopped.value.code == 0
+
+
+def test_a_bad_config_line_is_warned_about_at_start(started, monkeypatch, caplog):
+    from vexo import config
+
+    monkeypatch.setattr(config, "problems", ["window must be a number"])
+    with caplog.at_level("WARNING"):
+        runner.run()
+    assert "config: window must be a number" in caplog.text

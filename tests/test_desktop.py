@@ -202,3 +202,85 @@ def test_open_the_browser_focuses_a_web_app_window_instead_of_launching_another(
     done = _rig(monkeypatch, [{"class": "chrome-youtube.com__-Default", "address": "0xaa", "focusHistoryID": 2}])
     monkeypatch.setattr(desktop, "launch_app", lambda app: done.append("LAUNCHED"))
     assert desktop.open_app("browser") is True and done == [("focus", "0xaa")]
+
+
+def test_typed_text_cannot_become_an_option(calls):
+    """What you said goes after "--", so text like "-M ctrl" is typed, never taken as a wtype option."""
+    desktop.type_text("-M ctrl --help")
+    assert calls == [["wtype", "--", "-M ctrl --help"]]
+
+
+def test_a_double_click_repeats_and_a_right_click_uses_its_own_button(calls, monkeypatch):
+    monkeypatch.setattr(hyprland, "monitor", lambda: {"name": "X", "x": 0, "y": 0})
+    desktop.click(1, 2, "right", 2)
+    assert calls[-1] == ["ydotool", "click", "--repeat", "2", "0xC1"]
+
+
+def test_scroll_sends_wheel_steps_in_the_right_direction(calls):
+    desktop.scroll("down", 3)
+    desktop.scroll("left", 2)
+    assert calls == [["ydotool", "mousemove", "--wheel", "-x", "0", "-y", "-3"],
+                     ["ydotool", "mousemove", "--wheel", "-x", "-2", "-y", "0"]]
+
+
+def test_scrolling_a_window_first_moves_the_pointer_to_its_middle(calls, monkeypatch):
+    monkeypatch.setattr(hyprland, "active", lambda: {"at": [100, 200], "size": [400, 300]})
+    desktop.scroll_window("up", 1)
+    assert calls[0] == ["hyprctl", "dispatch", "hl.dsp.cursor.move({ x = 300, y = 350 })"]
+    assert calls[-1][:3] == ["ydotool", "mousemove", "--wheel"]
+
+
+def test_volume_never_goes_above_100_percent_and_mute_toggles(calls):
+    desktop.volume("5%+")
+    desktop.volume("toggle")
+    assert calls == [["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", "5%+"],
+                     ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"]]
+
+
+def test_brightness_has_a_floor_so_the_screen_never_goes_black(calls):
+    desktop.brightness("10%-")
+    assert calls == [["brightnessctl", "--min-value=1", "set", "10%-"]]
+
+
+def test_a_popup_puts_the_message_after_the_double_dash(calls):
+    desktop.notify("-t 1 hello")
+    argv = calls[-1]
+    assert argv[0] == "notify-send" and argv[-3:] == ["--", "Vexo", "-t 1 hello"]
+
+
+def test_a_failed_popup_is_logged_and_never_raised(monkeypatch):
+    def broken(argv, **kw):
+        raise OSError("no notify-send")
+
+    monkeypatch.setattr(process, "run", broken)
+    desktop.notify("hello")
+
+
+def test_a_question_popup_stays_as_long_as_it_can_be_answered(calls):
+    from vexo.config import settings
+
+    desktop.notify("Close it?")
+    assert calls[-1][calls[-1].index("-t") + 1] == str(int(settings["ask_window"] * 1000))
+
+
+def test_the_screenshot_is_one_jpeg_of_the_focused_monitor(calls, monkeypatch):
+    monkeypatch.setattr(hyprland, "monitor", lambda: {"name": "eDP-2", "x": 0, "y": 0})
+    desktop.screenshot()
+    assert calls == [["grim", "-s", "1", "-o", "eDP-2", "-t", "jpeg", "-q", "70", "-"]]
+
+
+def test_look_lists_the_focused_window_first_with_its_address(monkeypatch):
+    monkeypatch.setattr(desktop, "screenshot", lambda: b"jpeg")
+    monkeypatch.setattr(desktop, "windows", lambda: [
+        {"class": "b", "title": "Back", "address": "0x2", "workspace": {"id": 2}, "focusHistoryID": 1},
+        {"class": "a", "title": "Front", "address": "0x1", "workspace": {"id": 1}, "focusHistoryID": 0},
+    ])
+    image, text = desktop.look()
+    first, second = text.splitlines()
+    assert image == b"jpeg" and "[focused]" in first and "0x1" in first and "0x2" in second
+
+
+def test_look_with_no_windows_says_so(monkeypatch):
+    monkeypatch.setattr(desktop, "screenshot", lambda: b"")
+    monkeypatch.setattr(desktop, "windows", lambda: [])
+    assert desktop.look() == (b"", "(no windows)")
