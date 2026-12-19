@@ -174,7 +174,7 @@ Start with "Hey Vexo". For 20 seconds after a command or an answer you can go on
 | a fast command that fails ("close Spotify" when it is not open) | the AI takes over from that step, not from the start |
 | "stop" | always handled here, never sent to the AI |
 
-It waits for you to finish: 4 seconds after a sentence that stops mid-way ("search for ..."), 1 second after a complete one.
+It waits for you to finish: 4 seconds after a sentence that stops mid-way ("search for ..."), half a second after a complete one.
 When the AI asks something, answer "yes" or "no". Before sending, deleting, paying or installing it asks first. Closing windows and apps never needs a question.
 
 ### Your own commands
