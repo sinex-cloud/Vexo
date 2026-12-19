@@ -5,6 +5,7 @@ import time
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import NamedTuple
 
 from vexo import commands, config, desktop, process
 
@@ -166,31 +167,64 @@ def match(text: str) -> Action | None:
 
 
 _JOINERS = re.compile(r"\s*,\s*(?:(?:and then|then|and)\s+)?|\s+(?:and then|then|and)\s+", re.IGNORECASE)
-_NEEDS_FOCUS = {"browser", "search", "search_tab", "press", "type", "scroll", "clip"}  # act on the focused window
-_NEVER_CHAINED = {"stop", "mute", "unmute", "custom", "close", "close_app", "closetab"}  # control words and locked actions
+_NEEDS_READY = {"search", "search_tab", "press", "type"}  # typed into what is focused: the page must be ready first
+_CONTROL = {"stop", "mute", "unmute"}
+_NEVER_CHAINED = {"custom"}  # a program of your own may take long or ask for something: the AI does not wait for it
 MAX_STEPS = 4
 
 
-def match_all(text: str) -> list[tuple[Action, str]] | None:
-    """A sentence of two to four fast commands ("open the terminal and go to workspace 3"), each with the words it
-    came from, or None. A sentence that is one command by itself, or has a part that is not a fast command, is not
-    a chain: the AI gets it. An opened window may not be focused yet, so no command that acts on the focused window
-    follows an open."""
+def watch_windows(timeout: float = 6.0):
+    """Call this before an open; call what it returns after, to wait until the open shows: a new window, a different
+    window focused, or a window whose title changed (a page that loaded). Gives up after `timeout` seconds."""
+    def snapshot() -> dict:
+        return {w["address"]: (w.get("title", ""), w.get("focusHistoryID")) for w in desktop.windows()}
+
+    before = snapshot()
+
+    def wait() -> None:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline and snapshot() == before:
+            time.sleep(0.1)
+        time.sleep(0.4)  # let the window draw before the next step uses it
+    return wait
+
+
+class Chain(NamedTuple):
+    steps: list[tuple[Action, str]]  # the fast commands to run first, each with the words it came from
+    rest: str  # what is left for the AI after them, "" when the sentence was all fast commands
+
+
+def match_all(text: str) -> Chain | None:
+    """Splits a sentence at "and", "then" and commas into the fast commands it starts with and what is left.
+
+    "open the terminal and go to workspace 3" is all fast commands. "open YouTube and play lofi" runs the open at once
+    and leaves "play lofi" for the AI: Vexo drives as far as it can, then the AI takes the wheel from there, and the
+    AI never redoes what was done. None when there is nothing to run first: the sentence is one command by itself, or
+    it starts with something only the AI can do, or it holds stop, or a chain of more than four fast commands.
+    Typing and searching never follow an open (the page may not be ready), so the AI takes the wheel there."""
     whole = match(text)
-    if whole and not (whole.name in ("open", "switch") and re.search(r"\b(?:and|then)\b", whole.arg)):
+    if whole and not (whole.name in ("open", "switch", "close_app") and re.search(r"\b(?:and|then)\b", whole.arg)):
         return None
-    parts = [p for p in _JOINERS.split(text.strip()) if p.strip(" .!?")]
-    if not 2 <= len(parts) <= MAX_STEPS:
-        return None
-    steps = [(match(part), part) for part in parts]
-    if any(a is None or a.name in _NEVER_CHAINED for a, _ in steps):
-        return None
-    opened = False
-    for action, _ in steps:
-        if opened and action.name in _NEEDS_FOCUS:
-            return None
+    cuts, start = [], 0  # where each part begins and ends in the original words
+    for m in _JOINERS.finditer(text):
+        cuts.append((start, m.start()))
+        start = m.end()
+    cuts.append((start, len(text)))
+    cuts = [(a, b) for a, b in cuts if text[a:b].strip(" .!?,")]
+    steps, opened = [], False
+    for begin, end in cuts:
+        part = text[begin:end]
+        action = match(part)
+        if action and action.name in _CONTROL:
+            return None  # "workspace 2 and stop": the AI is never told to stop
+        if action is None or action.name in _NEVER_CHAINED or (opened and action.name in _NEEDS_READY):
+            break
+        steps.append((action, part))
         opened = opened or action.name == "open"
-    return steps
+    rest = text[cuts[len(steps)][0]:].strip() if len(steps) < len(cuts) else ""
+    if not steps or (not rest and len(steps) < 2) or len(steps) > MAX_STEPS:
+        return None
+    return Chain(steps, rest)
 
 
 def _misheard_workspace(said: str) -> Action | None:

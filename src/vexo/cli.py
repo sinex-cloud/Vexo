@@ -15,7 +15,8 @@ from vexo.config import settings
 
 
 def cmd_say(text: str, dry_run: bool = False) -> None:
-    steps = [a for a, _ in fastlane.match_all(text) or []] or [fastlane.match(text)]  # a chain, or one command
+    chain = fastlane.match_all(text)
+    steps = [a for a, _ in chain.steps] if chain else [fastlane.match(text)]  # a chain, or one command
     if None in steps or any(a.name in ("stop", "mute", "unmute") for a in steps):
         print(f"not a fast command: {text!r}")
         return
@@ -29,6 +30,8 @@ def cmd_say(text: str, dry_run: bool = False) -> None:
             return
         else:  # a command that answers (the time, the battery) says the answer
             print(result if isinstance(result, str) else f"done: {action.name} {action.arg}".rstrip())
+    if chain and chain.rest:
+        print(f"then the AI would get: {chain.rest!r}")
 
 
 def cmd_listen_once() -> None:

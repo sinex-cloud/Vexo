@@ -323,29 +323,50 @@ def test_go_to_something_that_is_not_an_app_is_left_to_the_ai():
     ("volume up and next track", ["volume", "media"]),
     ("copy and paste", ["clip", "clip"]),
     ("workspace 1, workspace 2, workspace 3, workspace 4", ["workspace"] * 4),
+    ("open YouTube, then close the browser", ["open", "close_app"]),  # a real sentence that used to go to the AI
+    ("Open YouTube and close the browser.", ["open", "close_app"]),
+    ("open the browser and scroll down", ["open", "scroll"]),
+    ("close this and workspace 2", ["close", "workspace"]),
+    ("workspace 2 and close the browser", ["workspace", "close_app"]),
+    ("new tab and close tab", ["browser", "browser"]),
 ])
 def test_a_sentence_of_fast_commands_is_split_into_steps(text, names):
-    assert [a.name for a, _ in fastlane.match_all(text)] == names
+    chain = fastlane.match_all(text)
+    assert [a.name for a, _ in chain.steps] == names and chain.rest == ""
 
 
 @pytest.mark.parametrize("text", [
-    "fullscreen",  # one command is not a compound
+    "fullscreen",  # one command is not a chain
     "search google for cats and dogs",  # the "and" belongs to the query
     "type hello and goodbye",  # the "and" belongs to the text
-    "open the terminal and then tell me a joke",  # one part is not a fast command
-    "open the browser and scroll down",  # the new window may not be focused yet
+    "reply to Sam and say I am late",  # starts with something only the AI can do
+    "tell me a joke and open the browser",  # the AI goes first, so it gets the whole sentence
     "workspace 1, workspace 2, workspace 3, workspace 4, workspace 5",  # too long to trust
-    "workspace 2 and stop",  # stop is never part of a chain
-    "close this and workspace 2",  # closing is locked, the AI asks first
-    "workspace 2 and close the browser",
+    "workspace 2 and stop",  # the AI is never told to stop
+    "stop and workspace 2",
     "hello there and goodbye",
+    "open the browser",  # a single open is handled by match()
 ])
-def test_anything_else_is_not_a_compound(text):
+def test_anything_else_has_nothing_to_run_first(text):
     assert fastlane.match_all(text) is None
 
 
-def test_open_x_and_y_stays_one_open_command():
-    assert fastlane.match_all("open terminal and files") is None  # match() owns this one
+@pytest.mark.parametrize("text,names,rest", [
+    ("open the terminal and then tell me a joke", ["open"], "tell me a joke"),
+    ("open YouTube and play lofi", ["open"], "play lofi"),
+    ("workspace 2, then reply to Sam and say I am late", ["workspace"], "reply to Sam and say I am late"),
+    ("open the browser and type hello", ["open"], "type hello"),  # typed text may land before the page is ready
+    ("open the browser and search for cats", ["open"], "search for cats"),
+    ("fullscreen and workspace 2 and what is on my screen", ["fullscreen", "workspace"], "what is on my screen"),
+])
+def test_the_start_runs_here_and_the_rest_goes_to_the_ai(text, names, rest):
+    chain = fastlane.match_all(text)
+    assert [a.name for a, _ in chain.steps] == names and chain.rest == rest
+
+
+def test_open_x_and_y_runs_the_open_and_leaves_the_rest_to_the_ai():
+    chain = fastlane.match_all("open terminal and files")
+    assert [a.name for a, _ in chain.steps] == ["open"] and chain.rest == "files"
 
 
 @pytest.mark.parametrize("said,url", [

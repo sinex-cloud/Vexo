@@ -253,7 +253,7 @@ def test_a_compound_hands_the_rest_to_the_ai_when_a_step_fails():
     d = Daemon(agent, execute=execute, notify=lambda m: None, submit=lambda f: f(), timer=FakeTimer)
     d.hear("Hey Vexo, open the terminal and go to workspace 3 and fullscreen", owner=lambda follow_up=False: True)
     assert ran == ["open", "workspace"]
-    assert agent.log == ["go to workspace 3 and fullscreen"]
+    assert agent.log == ["go to workspace 3 and fullscreen (Vexo already did: open the terminal.)"]
 
 
 def test_a_compound_that_raises_is_reported_and_stops():
@@ -266,3 +266,53 @@ def test_a_compound_that_raises_is_reported_and_stops():
     d = Daemon(agent, execute=execute, notify=notes.append, submit=lambda f: f(), timer=FakeTimer)
     d.hear("Hey Vexo, workspace 1 and workspace 2", owner=lambda follow_up=False: True)
     assert notes == ["That failed: boom"] and agent.log == []
+
+
+def _chain_rig(order, **kwargs):
+    """A Daemon whose commands and window watching write into one list, so the order can be checked."""
+    def execute(action):
+        order.append(action.name)
+        return True
+
+    def watch():
+        order.append("watch")
+        return lambda: order.append("wait")
+
+    return Daemon(FakeAgent(), execute=execute, notify=lambda m: None, submit=lambda f: f(), timer=FakeTimer,
+                  watch_windows=watch, **kwargs)
+
+
+def test_a_chain_waits_for_the_window_an_open_made_before_the_next_step():
+    order = []
+    d = _chain_rig(order)
+    d.hear("Hey Vexo, open YouTube, then close the browser", owner=lambda follow_up=False: True)
+    assert order == ["watch", "open", "wait", "close_app"]
+
+
+def test_a_chain_does_not_wait_after_its_last_step():
+    order = []
+    d = _chain_rig(order)
+    d.hear("Hey Vexo, workspace 2 and then open the browser", owner=lambda follow_up=False: True)
+    assert order == ["workspace", "open"]  # nothing follows the open, so nothing to wait for
+
+
+def test_a_step_that_is_not_an_open_never_waits():
+    order = []
+    d = _chain_rig(order)
+    d.hear("Hey Vexo, workspace 2 and then fullscreen", owner=lambda follow_up=False: True)
+    assert order == ["workspace", "fullscreen"]
+
+
+def test_the_ai_gets_only_what_is_left_after_the_fast_start():
+    order = []
+    d = _chain_rig(order)
+    d.hear("Hey Vexo, open YouTube and play lofi", owner=lambda follow_up=False: True)
+    assert order == ["watch", "open", "wait"]  # it waited for the page, then the AI got the rest
+    assert d.agent.log == ["play lofi (Vexo already did: open YouTube.)"]
+
+
+def test_a_sentence_that_starts_with_the_ai_goes_whole_to_the_ai():
+    order = []
+    d = _chain_rig(order)
+    d.hear("Hey Vexo, tell me a joke and open the browser", owner=lambda follow_up=False: True)
+    assert order == [] and d.agent.log == ["tell me a joke and open the browser"]

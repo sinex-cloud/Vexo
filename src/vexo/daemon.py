@@ -20,6 +20,11 @@ def is_question(reply: str) -> bool:
     return re.search(r"\?(?:\s*\([^)]*\))?\s*$", reply) is not None
 
 
+def _with_done(request: str, done: list[str]) -> str:
+    """What the AI is asked when Vexo already did the first part: the request, and what it must not repeat."""
+    return f"{request} (Vexo already did: {', '.join(done)}.)" if done else request
+
+
 def _in_background(job: Callable[[], None]) -> None:
     threading.Thread(target=job, daemon=True).start()
 
@@ -30,8 +35,9 @@ ANSWER_WORDS = 8  # while a question waits, longer speech without "Vexo" is not 
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
                  submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False,
-                 publish=None, note=desktop.note):
+                 publish=None, note=desktop.note, watch_windows=None):
         self.agent, self.execute, self.notify = agent, execute, notify
+        self.watch_windows = watch_windows  # called before an open in a chain; what it returns waits for the new window
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
         self.note = note  # a line for the terminal log; popups are for replies, questions and errors
         self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
@@ -193,19 +199,29 @@ class Daemon:
         ended_at = self._ended_at
         self.submit(lambda: self._ask(asked, ended_at, gen))
 
-    def _run_chain(self, chain: list) -> str | None:
-        """Runs a sentence of fast commands one after another. None when all of it is done; otherwise what is left to
-        do, starting at the step that did not work, which the AI then takes."""
-        for i, (action, _) in enumerate(chain):
+    def _run_chain(self, chain) -> str | None:
+        """Runs the fast commands a sentence starts with, one after another. None when that was all of it; otherwise
+        what the AI takes from here: the step that did not work and everything after it, or what was left over. The
+        AI is told what was already done, so it never repeats it."""
+        done_words = []
+        for i, (action, words) in enumerate(chain.steps):
+            more = i < len(chain.steps) - 1 or bool(chain.rest)  # something follows that needs what an open made
             try:
+                wait = self.watch_windows() if action.name == "open" and more and self.watch_windows else None
                 done = self.execute(action)
             except Exception as e:  # a failed command must not end the service
                 self.notify(f"That failed: {e}")
                 return None
             if not done:
-                return " and ".join(w for _, w in chain[i:])
+                left = " and ".join([w for _, w in chain.steps[i:]] + ([chain.rest] if chain.rest else []))
+                return _with_done(left, done_words)
+            done_words.append(words.strip(" .!?,"))
             if isinstance(done, str):
                 self.notify(done)
+            if wait:  # the next step, or the AI, needs what was just opened
+                wait()
+        if chain.rest:
+            return _with_done(chain.rest, done_words)
         self._log_delay("done")
         return None
 

@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Fix: "open YouTube, then close the browser" went to the AI (slow) while the same two commands as separate sentences ran instantly. A sentence now runs its fast commands first and hands the AI only what is left, with a note of what was already done. After an open Vexo waits for the window or page to show before the next step, so "open ... then close ..." works in one sentence. Typing and searching right after an open still go to the AI, because the page may not be ready. Details in the README under "When does the AI take the wheel?".
 - "Open the music player", "open the image editor" and similar: Vexo now also knows the kind each installed app says it is (the `GenericName` in its desktop file). If two apps share a kind, it leaves the choice to the AI.
 - Only "Hey Vexo" wakes it (and the spellings of "hey" Whisper writes: hay, hei, hi). The name alone, "Okay Vexo", "Hello Vexo", "and Vexo" and "alexo" used to wake it, and did when you talked about Vexo or to someone else. A very quiet "hey" that Whisper hears as something else will not wake it: say it a little clearer, or re-run `vexo enroll`.
 - Fix: saying "stop" right after a half sentence ("Hey Vexo, search for ...") cancels it. Before, the stop was joined to the sentence and sent to the AI, which started working, and you had to say stop again.

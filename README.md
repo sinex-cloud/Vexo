@@ -164,6 +164,16 @@ Start with "Hey Vexo". For 20 seconds after a command or an answer you can go on
 | **anything else** ("reply to Sam and say I'm late") | the AI does it by looking at the screen |
 | "Hey Vexo, no, open the other one" | while the AI works: replaces its task, and it knows what it was doing |
 
+**When does the AI take the wheel?** Vexo drives as far as it can on your laptop, and only then hands over:
+
+| You say | What happens |
+|---|---|
+| "open YouTube, then close the browser" | all fast commands: runs here in about a second, waiting for the page to open before it closes it, no AI |
+| "open YouTube and play lofi" | opens YouTube here, then the AI gets only "play lofi" and is told what is already done |
+| "reply to Sam and open the browser" | starts with something only the AI can do, so the AI gets the whole sentence |
+| a fast command that fails ("close Spotify" when it is not open) | the AI takes over from that step, not from the start |
+| "stop" | always handled here, never sent to the AI |
+
 It waits for you to finish: 4 seconds after a sentence that stops mid-way ("search for ..."), 1 second after a complete one.
 When the AI asks something, answer "yes" or "no". Before sending, deleting, paying or installing it asks first. Closing windows and apps never needs a question.
 
