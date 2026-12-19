@@ -3,6 +3,9 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- The overlay now says who is doing the work. A command Vexo runs itself shows a teal **VEXO** pill with a few words ("Float window") for 1.6 s. While the AI works the pill says **CLAUDE · WORKING** (or OLLAMA, OPENROUTER, GEMINI, OPENAI, whichever you chose), and its reply carries the same name. You can see at a glance whether a call used the AI.
+- Fix: "next workspace" and "previous workspace" did nothing when only workspace 1 was in use, because the compositors' own "next" skips empty workspaces. They now go to the next number, empty or not, and 10 wraps to 1. Moving a window to the next or previous workspace does the same. Tried for real on Hyprland and on a headless Sway.
+- Every new window command was run for real on throwaway windows on Hyprland (float, tile, toggle, maximize, next and previous window, move to the next workspace): they all worked.
 - `vexo completion bash|zsh|fish` prints a tab-completion script written from the real command list, so it cannot go out of date.
 - Checked end to end on a clean home: `uv tool install git+https://github.com/sinex-cloud/Vexo` installs, `vexo doctor` runs and `vexo download-models --yes` fetches the voice model and verifies its checksum.
 - `bench/latency.py` and a "How fast is it?" table in the README: median and slowest-tenth times for commands Vexo runs itself (0.2 s) and for the AI (3.0 s), read from a real service log. It reads your own log too.

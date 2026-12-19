@@ -159,7 +159,15 @@ def test_close_window_closes_the_focused_window_on_a_real_compositor(session, mo
 def test_window_actions_run_on_a_real_compositor(session):
     session("vexo-one")
     session("vexo-two")
-    for op in ("float_on", "float_off", "float_toggle", "float_toggle", "previous_window", "next_window",
-               "next_workspace", "previous_workspace"):
+    for op in ("float_on", "float_off", "float_toggle", "float_toggle", "previous_window", "next_window"):
         assert sway.window_op(op) is True, op
     assert sway.window_op("maximize") is False  # sway has none: the AI takes it
+
+
+def test_next_workspace_goes_to_the_next_number_even_when_it_is_empty(session):
+    session("vexo-one")
+    assert sway.current_workspace() == 1
+    assert desktop.window_op("next_workspace") is True
+    assert _until(lambda: sway.current_workspace() == 2)
+    assert desktop.window_op("previous_workspace") is True and _until(lambda: sway.current_workspace() == 1)
+    assert desktop.window_op("previous_workspace") is True and _until(lambda: sway.current_workspace() == 10)

@@ -19,6 +19,8 @@ Item {
   property real level: 0
   property string text: ""
   property string step: ""
+  property string by: ""
+  property string textBy: ""
   property real textUntil: 0
 
   property real now: Date.now() / 1000
@@ -27,6 +29,7 @@ Item {
 
   readonly property bool awake: mode === "listening" || mode === "asking"
   readonly property bool textShown: text !== "" && now < textUntil
+  readonly property bool local: textShown && textBy === "Vexo" && mode === "sleeping"  // Vexo ran a command itself: teal, not the AI's amber
   readonly property bool animating: mode !== "off" && (awake || mode === "working" || mode === "starting" || textShown)
   // Asleep it vanishes; waking, a reply or an error brings it back.
   readonly property bool wanted: mode !== "off" && (mode !== "sleeping" || textShown)
@@ -82,6 +85,8 @@ Item {
       root.level = Number(data.level) || 0
       root.text = String(data.text || "")
       root.step = String(data.step || "")
+      root.by = String(data.by || "")
+      root.textBy = String(data.text_by || "")
       root.textUntil = Number(data.text_until) || 0
       root.mode = String(data.mode)
     } catch (e) {
@@ -240,7 +245,7 @@ Item {
     Rectangle {
       id: pill
       readonly property bool wordy: header.text !== "" || body.text !== ""
-      readonly property color tint: root.colorOf(3, root.mode)
+      readonly property color tint: root.local ? "#35e0d0" : root.colorOf(3, root.mode)
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.top: parent.top
       anchors.topMargin: Style.space(8)
@@ -249,7 +254,7 @@ Item {
       radius: Math.min(height / 2, Style.space(20))
       color: Util.alpha(Commons.Color.background, 0.92)
       border.width: 1
-      border.color: Util.alpha(tint, root.mode === "sleeping" ? 0.25 : 0.7)
+      border.color: Util.alpha(tint, root.mode === "sleeping" && !root.local ? 0.25 : 0.7)
       opacity: root.wanted ? 1 : 0
 
       Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
@@ -295,7 +300,10 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           visible: text !== ""
-          text: ["starting", "listening", "working", "asking", "muted"].indexOf(root.mode) >= 0 ? strings.t(root.mode) : ""
+          // Who is doing it: "CLAUDE · WORKING" while the AI works, "VEXO" for a command Vexo ran itself.
+          text: root.mode === "working" && root.by !== "" ? root.by + " · " + strings.t("working")
+              : (root.textShown && root.textBy !== "" && root.mode !== "asking") ? root.textBy
+              : ["starting", "listening", "working", "asking", "muted"].indexOf(root.mode) >= 0 ? strings.t(root.mode) : ""
           color: pill.tint
           font.family: Style.font.family
           font.pixelSize: Style.font.caption

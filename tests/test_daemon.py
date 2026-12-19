@@ -316,3 +316,37 @@ def test_a_sentence_that_starts_with_the_ai_goes_whole_to_the_ai():
     d = _chain_rig(order)
     d.hear("Hey Vexo, tell me a joke and open the browser", owner=lambda follow_up=False: True)
     assert order == [] and d.agent.log == ["tell me a joke and open the browser"]
+
+
+def test_a_command_vexo_runs_itself_is_told_in_words_and_the_ai_is_not_asked():
+    told = []
+    rig = DaemonRig()
+    rig.daemon.tell = told.append
+    rig.hear("Hey Vexo, make this window float")
+    assert told == ["Float window"] and rig.agent.log == []
+
+
+def test_each_step_of_a_chain_is_told():
+    told = []
+    rig = DaemonRig()
+    rig.daemon.tell = told.append
+    rig.hear("Hey Vexo, workspace 2 and then fullscreen")
+    assert told == ["Workspace 2", "Fullscreen"]
+
+
+def test_a_failed_command_is_not_told_as_done():
+    told = []
+    rig = DaemonRig(handled=False)
+    rig.daemon.tell = told.append
+    rig.hear("Hey Vexo, close spotify")
+    assert told == []
+
+
+def test_a_broken_screen_never_breaks_a_command():
+    def broken(words):
+        raise OSError("disk full")
+
+    rig = DaemonRig()
+    rig.daemon.tell = broken
+    rig.hear("Hey Vexo, workspace 2")
+    assert rig.ran == ["workspace"]

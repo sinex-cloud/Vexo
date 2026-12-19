@@ -21,7 +21,8 @@ A module with these functions. Each one does exactly what its name says and rais
 | `fullscreen()` | toggle fullscreen for the focused window |
 | `focus_direction(d)` | move focus: `l`, `r`, `u` or `d` |
 | `move_cursor_to(x, y)` | put the pointer at `x, y` in screen pixels |
-| `window_op(op)` | run a named action and return `True`, or return `False` if this compositor has none (the AI then does it). The names are `float_on`, `float_off`, `float_toggle`, `maximize`, `next_window`, `previous_window`, `next_workspace`, `previous_workspace`, `move_next_workspace`, `move_previous_workspace`. Look at `_OPS` in `hyprland.py` and `sway.py` |
+| `current_workspace()` | the number of the workspace you are on (an empty one has no window to ask). "Next workspace" is this plus one, wrapping 10 to 1 |
+| `window_op(op)` | run a named action and return `True`, or return `False` if this compositor has none (the AI then does it). The names are `float_on`, `float_off`, `float_toggle`, `maximize`, `next_window`, `previous_window`. Look at `_OPS` in `hyprland.py` and `sway.py` |
 
 A window dict uses Hyprland's names, so the rest of Vexo needs no change:
 

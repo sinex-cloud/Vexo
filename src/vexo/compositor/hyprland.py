@@ -45,6 +45,11 @@ def windows() -> list[dict]:
     return json.loads(process.run(["hyprctl", "clients", "-j"]))
 
 
+def current_workspace() -> int:
+    """The number of the workspace you are on (an empty one has no window to ask)."""
+    return int(json.loads(process.run(["hyprctl", "activeworkspace", "-j"]))["id"])
+
+
 def active() -> dict:
     """The focused window, in the same shape as windows() ({} if none)."""
     return json.loads(process.run(["hyprctl", "activewindow", "-j"]))
@@ -88,10 +93,6 @@ _OPS = {  # a window or workspace action -> (Lua dispatcher, classic dispatcher)
     "maximize": ('hl.dsp.window.fullscreen({ mode = "maximized" })', "fullscreen 1"),
     "next_window": ("hl.dsp.window.cycle_next()", "cyclenext"),
     "previous_window": ("hl.dsp.window.cycle_next({ next = false })", "cyclenext prev"),
-    "next_workspace": ('hl.dsp.focus({ workspace = "m+1" })', "workspace m+1"),
-    "previous_workspace": ('hl.dsp.focus({ workspace = "m-1" })', "workspace m-1"),
-    "move_next_workspace": ('hl.dsp.window.move({ workspace = "r+1" })', "movetoworkspace r+1"),
-    "move_previous_workspace": ('hl.dsp.window.move({ workspace = "r-1" })', "movetoworkspace r-1"),
 }
 
 

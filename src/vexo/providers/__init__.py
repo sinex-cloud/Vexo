@@ -31,3 +31,11 @@ def create() -> Provider:
     from vexo.providers.claude_cli import Claude
 
     return Claude()
+
+
+_NAMES = {"openai": "OpenAI", "openrouter": "OpenRouter", "gemini": "Gemini", "ollama": "Ollama"}
+
+
+def label() -> str:
+    """The name shown on screen while this AI works: "Claude", "Ollama", ..."""
+    return _NAMES.get(settings["provider"], "Claude")

@@ -94,8 +94,6 @@ def test_a_dispatcher_hyprland_refuses_is_an_error(hyprctl):
     ("float_on", 'hl.dsp.window.float({ action = "on" })', ["dispatch", "setfloating"]),
     ("next_window", "hl.dsp.window.cycle_next()", ["dispatch", "cyclenext"]),
     ("previous_window", "hl.dsp.window.cycle_next({ next = false })", ["dispatch", "cyclenext", "prev"]),
-    ("next_workspace", 'hl.dsp.focus({ workspace = "m+1" })', ["dispatch", "workspace", "m+1"]),
-    ("move_previous_workspace", 'hl.dsp.window.move({ workspace = "r-1" })', ["dispatch", "movetoworkspace", "r-1"]),
     ("maximize", 'hl.dsp.window.fullscreen({ mode = "maximized" })', ["dispatch", "fullscreen", "1"]),
 ])
 def test_window_actions_are_sent_in_the_syntax_this_hyprland_takes(hyprctl, op, lua, legacy):
@@ -120,3 +118,18 @@ def test_lock_prefers_omarchys_lock_then_the_session_lock(monkeypatch):
     assert desktop.lock_screen() is True and started == [["loginctl", "lock-session"]]
     monkeypatch.setattr(desktop.shutil, "which", lambda tool: None)
     assert desktop.lock_screen() is False
+
+
+@pytest.mark.parametrize("op,here,goes_to,dispatcher", [
+    ("next_workspace", 1, 2, 'hl.dsp.focus({ workspace = "2" })'),
+    ("next_workspace", 10, 1, 'hl.dsp.focus({ workspace = "1" })'),  # 10 wraps to 1
+    ("previous_workspace", 1, 10, 'hl.dsp.focus({ workspace = "10" })'),
+    ("previous_workspace", 5, 4, 'hl.dsp.focus({ workspace = "4" })'),
+    ("move_next_workspace", 1, 2, 'hl.dsp.window.move({ workspace = "2" })'),
+    ("move_previous_workspace", 1, 10, 'hl.dsp.window.move({ workspace = "10" })'),
+])
+def test_next_and_previous_workspace_are_the_next_number_even_when_it_is_empty(hyprctl, monkeypatch, op, here, goes_to,
+                                                                                  dispatcher):
+    seen = hyprctl("lua")
+    monkeypatch.setattr(hyprland, "current_workspace", lambda: here)
+    assert desktop.window_op(op) is True and seen()[-1] == ["dispatch", dispatcher]

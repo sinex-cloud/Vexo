@@ -52,9 +52,21 @@ def fullscreen() -> None:
     compositor.current().fullscreen()
 
 
+_STEPS = {"next_workspace": (1, False), "previous_workspace": (-1, False),
+          "move_next_workspace": (1, True), "move_previous_workspace": (-1, True)}
+
+
 def window_op(op: str) -> bool:
     """A window or workspace action by name (float_on, maximize, next_window, next_workspace, ...). False if the
-    compositor has no such action, so the caller can leave it to the AI."""
+    compositor has no such action, so the caller can leave it to the AI.
+
+    "Next workspace" is the next number, empty or not, and 10 wraps to 1. The compositors' own "next" skips empty
+    workspaces, which does nothing when you only use workspace 1."""
+    if op in _STEPS:
+        step, move = _STEPS[op]
+        n = (compositor.current().current_workspace() - 1 + step) % WORKSPACES + 1
+        (move_to_workspace if move else focus_workspace)(n)
+        return True
     return compositor.current().window_op(op)
 
 

@@ -555,3 +555,31 @@ def test_a_search_outside_a_browser_opens_the_results_instead_of_going_to_the_ai
 ])
 def test_common_app_shortcuts_run_locally(text, keys):
     assert match(text) == Action("press", keys)
+
+
+@pytest.mark.parametrize("action,words", [
+    (Action("workspace", "3"), "Workspace 3"),
+    (Action("window", "float_on"), "Float window"),
+    (Action("window", "move_next_workspace"), "Move to next workspace"),
+    (Action("volume", "5%+"), "Volume up"),
+    (Action("volume", "toggle"), "Mute"),
+    (Action("volume", "40%"), "Volume 40%"),
+    (Action("brightness", "40%"), "Brightness 40%"),
+    (Action("open", "terminal"), "Open terminal"),
+    (Action("close_app", "spotify"), "Close spotify"),
+    (Action("browser", "alt+Left"), "Back"),
+    (Action("focus", "l"), "Focus left"),
+    (Action("media", "next"), "Next track"),
+    (Action("clip", "select_all"), "Select all"),
+    (Action("lock"), "Lock screen"),
+    (Action("scroll", "down"), "Scroll down"),
+    (Action("custom", "my phrase"), "my phrase"),
+])
+def test_describe_says_what_a_command_does_in_a_few_plain_words(action, words):
+    assert fastlane.describe(action) == words
+
+
+def test_every_command_the_patterns_can_produce_has_words():
+    for text in ("workspace 2", "tile this window", "lock the screen", "louder", "next workspace", "go back",
+                 "open firefox", "scroll down", "take a screenshot", "page down", "set brightness to 30"):
+        assert fastlane.describe(match(text)).strip()

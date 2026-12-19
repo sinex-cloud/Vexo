@@ -166,3 +166,22 @@ def test_starting_creates_the_marker_file_the_overlay_watches():
     status.marker(5, 6, "eDP-2")
     status.write("starting")  # a restart must not wipe a marker that is showing
     assert json.loads(status.marker_file().read_text())["x"] == 5
+
+
+def test_the_ai_that_is_working_is_named_and_nothing_else_is(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    status.write("working", 0, "Claude")
+    assert status.working_by() == "Claude"
+    assert json.loads(status.state_file().read_text())["by"] == "Claude"
+    status.write("listening", 10, "Claude")  # not working: no name
+    assert status.working_by() == "" and json.loads(status.state_file().read_text())["by"] == ""
+
+
+def test_a_line_said_by_vexo_itself_is_marked_and_cleared_with_the_rest(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    status.say("Float window", 1.6, "Vexo")
+    shown = json.loads(status.state_file().read_text())
+    assert shown["text"] == "Float window" and shown["text_by"] == "Vexo"
+    status.clear()
+    status.write("sleeping")
+    assert json.loads(status.state_file().read_text())["text_by"] == ""

@@ -24,6 +24,7 @@ class Heard(NamedTuple):
     spoken_at: float  # when it started
     ended_at: float  # when you stopped, before any waiting for more
 
+TELL_SECONDS = 1.6  # how long "Vexo: Float window" stays after a command Vexo ran itself
 STOP_SECONDS = 2.0  # a "stop" said after a half sentence is short; longer speech is a sentence
 
 
@@ -80,11 +81,18 @@ def announce(text: str) -> None:
     """Show a reply or an error on the overlay; a desktop popup only if the 'popups' setting is on."""
     from vexo import status
 
-    status._safely(status.say, text, reading_time(text))
+    status._safely(status.say, text, reading_time(text), status.working_by())
     if settings["popups"] or not status.overlay_installed():  # no overlay: a popup is the only way to be seen
         desktop.notify(text)
     else:
         desktop.note(text)
+
+def tell(text: str) -> None:
+    """Show, for a moment, what Vexo itself just did, so you can tell it from the AI's work."""
+    from vexo import status
+
+    status._safely(status.say, text, TELL_SECONDS, "Vexo")
+
 
 def metered(frames, daemon):
     """The same audio frames, while the overlay is told how loud you are (only while awake)."""
@@ -145,8 +153,10 @@ def _listen(record: bool) -> None:
     agent.on_step = lambda text: status._safely(status.step, text)
     if settings["attach_screen"]:
         agent.look = desktop.look
-    daemon = Daemon(agent, notify=announce, verbose=record or debug_on(), publish=status.publish,
-                    watch_windows=fastlane.watch_windows)
+    ai = providers.label()
+    daemon = Daemon(agent, notify=announce, verbose=record or debug_on(),
+                    publish=lambda mode, left=0: status.publish(mode, left, ai if mode == "working" else ""),
+                    watch_windows=fastlane.watch_windows, tell=tell)
     signal.signal(signal.SIGUSR1, lambda *_: daemon.stop_now())  # the stop shortcut
     signal.signal(signal.SIGUSR2, lambda *_: daemon.wake_now())  # the wake shortcut
     agent.warm_up(announce)  # so the first request does not wait for it

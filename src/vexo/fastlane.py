@@ -345,6 +345,37 @@ _RUN = {
 }
 
 
+_WINDOW_WORDS = {
+    "float_on": "Float window", "float_off": "Tile window", "float_toggle": "Toggle floating", "maximize": "Maximize",
+    "next_window": "Next window", "previous_window": "Previous window", "next_workspace": "Next workspace",
+    "previous_workspace": "Previous workspace", "move_next_workspace": "Move to next workspace",
+    "move_previous_workspace": "Move to previous workspace",
+}
+_BROWSER_WORDS = {"alt+Left": "Back", "alt+Right": "Forward", "ctrl+t": "New tab", "ctrl+w": "Close tab",
+                  "ctrl+Page_Down": "Next tab", "ctrl+Page_Up": "Previous tab", "F5": "Reload", "ctrl+l": "Address bar"}
+
+
+def describe(action: Action) -> str:
+    """A few plain words for what a command does, shown on screen when Vexo runs it itself."""
+    name, arg = action.name, action.arg
+    if name == "volume":
+        return {"toggle": "Mute", "5%+": "Volume up", "5%-": "Volume down"}.get(arg, f"Volume {arg}")
+    if name == "brightness":
+        return {"10%+": "Brightness up", "10%-": "Brightness down"}.get(arg, f"Brightness {arg}")
+    if name == "window":
+        return _WINDOW_WORDS.get(arg, arg)
+    words = {
+        "workspace": f"Workspace {arg}", "move": f"Move to workspace {arg}", "close": "Close window",
+        "fullscreen": "Fullscreen", "focus": f"Focus {({'l': 'left', 'r': 'right', 'u': 'up', 'd': 'down'}).get(arg, arg)}",
+        "scroll": f"Scroll {arg}", "press": f"Press {arg}", "type": f"Type {arg[:30]}", "pause": "Play or pause",
+        "media": f"{arg.capitalize()} track", "browser": _BROWSER_WORDS.get(arg, f"Press {arg}"),
+        "search": f"Search {arg}"[:40], "search_tab": f"Search {arg}"[:40], "open": f"Open {arg}",
+        "switch": f"Switch to {arg}", "close_app": f"Close {arg}", "web": "Open website", "lock": "Lock screen",
+        "clip": arg.replace("_", " ").capitalize(), "screenshot": "Screenshot",
+    }
+    return words.get(name, arg or name)
+
+
 def _battery() -> str:
     for battery in sorted(POWER_DIR.glob("BAT*")):
         try:

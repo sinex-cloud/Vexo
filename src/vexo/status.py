@@ -10,7 +10,8 @@ from pathlib import Path
 from vexo.config import settings
 
 _lock = threading.RLock()  # reentrant: the stop signal can arrive while the main thread is writing
-_state = {"mode": "off", "until": 0.0, "span": 0.0, "level": 0.0, "text": "", "text_until": 0.0, "step": ""}
+_state = {"mode": "off", "until": 0.0, "span": 0.0, "level": 0.0, "text": "", "text_until": 0.0, "step": "",
+          "by": "", "text_by": ""}
 _AWAKE = ("listening", "asking")
 
 
@@ -50,8 +51,9 @@ def _flush() -> None:
     tmp.replace(path)  # the overlay never reads half a file
 
 
-def write(mode: str, left: float = 0) -> None:
-    """mode: starting, sleeping, listening, working, asking or muted. left: seconds it stays awake."""
+def write(mode: str, left: float = 0, by: str = "") -> None:
+    """mode: starting, sleeping, listening, working, asking or muted. left: seconds it stays awake.
+    by: who is working, shown while the mode is working ("Claude")."""
     with _lock:
         if mode == "starting" and not marker_file().exists():
             _safely(marker, 0, 0, "", 0.0)  # the overlay watches this file, so it has to exist
@@ -60,6 +62,7 @@ def write(mode: str, left: float = 0) -> None:
             _state["level"] = 0.0
         if mode != "working":
             _state["step"] = ""
+        _state["by"] = by if mode == "working" else ""
         _flush()
 
 
@@ -77,11 +80,17 @@ def step(text: str) -> None:
         _flush()
 
 
-def say(text: str, seconds: float) -> None:
-    """A reply or an error the overlay shows for a while."""
+def say(text: str, seconds: float, by: str = "") -> None:
+    """A reply or an error the overlay shows for a while. by: who said it ("Vexo" for a command it ran itself)."""
     with _lock:
-        _state.update(text=text, text_until=time.time() + seconds)
+        _state.update(text=text, text_until=time.time() + seconds, text_by=by)
         _flush()
+
+
+def working_by() -> str:
+    """Who is working right now ("Claude"), or "" when nothing is."""
+    with _lock:
+        return _state["by"] if _state["mode"] == "working" else ""
 
 
 def loudness(frame) -> float:
@@ -97,16 +106,16 @@ def pid_file() -> Path:
 def clear() -> None:
     """Vexo is not running: the widget hides itself."""
     with _lock:
-        _state.update(mode="off", until=0.0, span=0.0, level=0.0, text="", text_until=0.0, step="")
+        _state.update(mode="off", until=0.0, span=0.0, level=0.0, text="", text_until=0.0, step="", by="", text_by="")
     try:
         state_file().unlink(missing_ok=True)
     except OSError:
         pass
 
 
-def publish(mode: str, left: float = 0) -> None:
+def publish(mode: str, left: float = 0, by: str = "") -> None:
     """write, but a full disk or odd runtime directory must never stop the assistant."""
-    _safely(write, mode, left)
+    _safely(write, mode, left, by)
 
 
 def _safely(call, *args) -> None:

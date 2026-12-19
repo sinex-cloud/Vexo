@@ -1,6 +1,7 @@
 """The listening loop: sentences, waiting for more, replies on screen, microphone recovery."""
 
 import json
+import time
 import types
 
 import numpy as np
@@ -409,3 +410,32 @@ def test_a_bad_config_line_is_warned_about_at_start(started, monkeypatch, caplog
     with caplog.at_level("WARNING"):
         runner.run()
     assert "config: window must be a number" in caplog.text
+
+
+def test_the_reply_carries_the_name_of_the_ai_that_is_working(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    status.write("working", 0, "Claude")
+    runner.announce("Opened Files.")
+    assert _read(tmp_path)["text_by"] == "Claude"
+    status.write("sleeping")
+    runner.announce("Ready")
+    assert _read(tmp_path)["text_by"] == ""
+
+
+def test_a_command_vexo_ran_itself_is_shown_as_vexos(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    runner.tell("Float window")
+    shown = _read(tmp_path)
+    assert shown["text"] == "Float window" and shown["text_by"] == "Vexo"
+    assert shown["text_until"] - time.time() <= runner.TELL_SECONDS
+
+
+def test_the_overlay_names_the_provider_in_use(monkeypatch):
+    from vexo import providers
+
+    monkeypatch.setitem(settings, "provider", "claude")
+    assert providers.label() == "Claude"
+    monkeypatch.setitem(settings, "provider", "ollama")
+    assert providers.label() == "Ollama"
+    monkeypatch.setitem(settings, "provider", "openrouter")
+    assert providers.label() == "OpenRouter"

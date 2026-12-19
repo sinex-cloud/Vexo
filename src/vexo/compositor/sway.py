@@ -72,6 +72,11 @@ def monitor() -> dict:
     return {"name": chosen["name"], "x": chosen["rect"]["x"], "y": chosen["rect"]["y"]}
 
 
+def current_workspace() -> int:
+    """The number of the workspace you are on."""
+    return int(next(w["num"] for w in _ask("get_workspaces") if w.get("focused")))
+
+
 def focus_window(address: str) -> None:
     if not re.fullmatch(r"\d+", address):
         raise ValueError(f"bad window address: {address}")
@@ -105,9 +110,6 @@ def move_cursor_to(x: int, y: int) -> None:
 _OPS = {  # a window or workspace action -> the sway command (no "maximize": sway has none)
     "float_on": "floating enable", "float_off": "floating disable", "float_toggle": "floating toggle",
     "next_window": "focus next", "previous_window": "focus prev",
-    "next_workspace": "workspace next_on_output", "previous_workspace": "workspace prev_on_output",
-    "move_next_workspace": "move container to workspace next_on_output",
-    "move_previous_workspace": "move container to workspace prev_on_output",
 }
 
 

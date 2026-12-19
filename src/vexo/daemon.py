@@ -35,12 +35,13 @@ ANSWER_WORDS = 8  # while a question waits, longer speech without "Vexo" is not 
 class Daemon:
     def __init__(self, agent, execute=fastlane.execute, notify=desktop.notify,
                  submit=_in_background, clock=time.monotonic, timer=threading.Timer, verbose=False,
-                 publish=None, note=desktop.note, watch_windows=None):
+                 publish=None, note=desktop.note, watch_windows=None, tell=None):
         self.agent, self.execute, self.notify = agent, execute, notify
         self.watch_windows = watch_windows  # called before an open in a chain; what it returns waits for the new window
         self.submit, self.clock, self.timer, self._timer = submit, clock, timer, None
         self.note = note  # a line for the terminal log; popups are for replies, questions and errors
         self.publish = publish  # publish(mode, seconds_left) shows the state, e.g. on the bar
+        self.tell = tell  # tell(words): what Vexo just did itself, shown for a moment; the AI's own work is not told here
         self.verbose = verbose  # show speech that was ignored for lack of the wake phrase
         self._ended_at = None  # when the sentence being handled stopped, for the timing log
         self.question = ""  # the last question the AI asked: a yes unlocks something only if it named a risky action
@@ -182,6 +183,8 @@ class Daemon:
                 if done:
                     if isinstance(done, str):  # a local answer, such as the time
                         self.notify(done)
+                    else:
+                        self._tell(action)
                     self._log_delay("done")
                     return
             except Exception as e:  # a failed command must not end the service
@@ -218,12 +221,21 @@ class Daemon:
             done_words.append(words.strip(" .!?,"))
             if isinstance(done, str):
                 self.notify(done)
+            else:
+                self._tell(action)
             if wait:  # the next step, or the AI, needs what was just opened
                 wait()
         if chain.rest:
             return _with_done(chain.rest, done_words)
         self._log_delay("done")
         return None
+
+    def _tell(self, action) -> None:
+        if self.tell:
+            try:
+                self.tell(fastlane.describe(action))
+            except Exception as e:  # noqa: BLE001 - what is shown on screen must never break a command
+                log.debug(f"could not show {action}: {e}")
 
     def _log_delay(self, what: str, ended_at: float | None = None) -> None:
         ended_at = self._ended_at if ended_at is None else ended_at
