@@ -160,7 +160,7 @@ def _version() -> str:
     except PackageNotFoundError:
         return "unknown"
 
-def main(argv: list[str] | None = None) -> None:
+def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="vexo")
     p.add_argument("--version", action="version", version=f"vexo {_version()}")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -187,9 +187,16 @@ def main(argv: list[str] | None = None) -> None:
     overlay.add_argument("--now", action="store_true", help="also enable it and restart the Omarchy shell (the bar blinks once)")
     overlay.add_argument("--force", action="store_true", help="replace an overlay folder Vexo did not make")
     sub.add_parser("config", help="show the settings in use and any mistakes in your config file")
+    comp = sub.add_parser("completion", help="print a shell completion script (bash, zsh or fish)")
+    comp.add_argument("shell", choices=["bash", "zsh", "fish"])
     runner = sub.add_parser("run", help="listen all the time (what the service runs)")
     runner.add_argument("--record", action="store_true", help="save each sentence as audio plus text, to tune on your voice")
     runner.add_argument("--debug", action="store_true", help="also log what you said and extra detail")
+    return p
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = build_parser()
     args = p.parse_args(argv)
     if args.cmd == "doctor":
         from vexo import doctor
@@ -204,6 +211,10 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(f"vexo: {e}")
     elif args.cmd == "config":
         cmd_config()
+    elif args.cmd == "completion":
+        from vexo import completion
+
+        print(completion.script(args.shell, build_parser()), end="")
     elif args.cmd in ("install-service", "uninstall-service"):
         from vexo import service
 

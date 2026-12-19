@@ -347,6 +347,7 @@ Still stuck? `vexo doctor --json` output helps a lot in a bug report.
 ```bash
 vexo doctor          # is everything installed and working? says how to fix what is not
 vexo mic-check       # say "Hey Vexo" 10 times: how often it wakes, why not, what to change
+vexo completion bash # tab completion: bash, zsh or fish, e.g. vexo completion fish > ~/.config/fish/completions/vexo.fish
 vexo doctor --json   # the same, for scripts and bug reports
 vexo config          # the settings in use, and mistakes in your config file
 vexo run --debug     # also log what you said (normally it is never logged)

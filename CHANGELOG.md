@@ -3,6 +3,8 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- `vexo completion bash|zsh|fish` prints a tab-completion script written from the real command list, so it cannot go out of date.
+- Checked end to end on a clean home: `uv tool install git+https://github.com/sinex-cloud/Vexo` installs, `vexo doctor` runs and `vexo download-models --yes` fetches the voice model and verifies its checksum.
 - `bench/latency.py` and a "How fast is it?" table in the README: median and slowest-tenth times for commands Vexo runs itself (0.2 s) and for the AI (3.0 s), read from a real service log. It reads your own log too.
 - More everyday commands run on your laptop with no AI: next or previous workspace, move this to the next or previous workspace, float, tile or toggle floating, maximize, next and previous window (alt tab), lock the screen, louder and quieter, "set brightness to 40", page up and down, "hit space", "focus the address bar" (browser only), "play music". "open the terminal and files" and "open firefox, spotify" are now two opens, not one open and a leftover for the AI. A name that is not an installed app or a known site after an open still goes to the AI. On Sway the window actions are tested on a real headless Sway; maximize does not exist there and goes to the AI.
 - `vexo mic-check`: say "Hey Vexo" ten times and see how many would have woken Vexo. For each miss it says whether the speech model heard other words (and which) or your voice scored too low (and by how much), and suggests a `short_wake_threshold` from your own scores, never below 0.25. It also warns when the sound clips or is very quiet.
