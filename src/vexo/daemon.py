@@ -8,7 +8,7 @@ from collections.abc import Callable
 from vexo import desktop, fastlane, safety
 from vexo.config import settings
 from vexo.log import log
-from vexo.wake import strip_wake
+from vexo.wake import is_name_only, strip_wake
 
 
 class AgentError(Exception):
@@ -123,6 +123,8 @@ class Daemon:
                 if self.verbose:
                     log.info(f"not an answer: {text!r}")
                 return
+        if is_name_only(command):
+            command = ""  # "Vexo, Vexo": calling it, not asking it
         # a short "stop" matches a voice poorly, and anyone saying it only puts it to sleep
         if self.is_open() and (a := fastlane.match(command)) and a.name == "stop":
             self._stop()

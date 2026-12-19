@@ -86,3 +86,12 @@ def test_the_command_loads_the_models_then_runs_the_check(monkeypatch):
     monkeypatch.setattr(miccheck, "run", lambda record, transcribe: ran.append((record, transcribe)))
     cli.main(["mic-check"])
     assert ran == [("recorder", speech.transcribe)]
+
+
+def test_misheard_lists_each_short_wrong_spelling_once():
+    attempts = [miccheck.Attempt("so snack", False, 0.5, 0.35, -20, False),
+                miccheck.Attempt("so snack", False, 0.5, 0.35, -20, False),
+                miccheck.Attempt("Hey Vexo", True, 0.5, 0.35, -20, False),
+                miccheck.Attempt("a very long sentence about something else", False, 0.5, 0.35, -20, False),
+                miccheck.Attempt("", False, None, 0.35, -20, False)]
+    assert miccheck.misheard(attempts) == ["so snack"]

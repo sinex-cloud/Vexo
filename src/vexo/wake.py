@@ -1,6 +1,7 @@
 """The "Hey Vexo" phrase, and checking it is the owner who said it."""
 
 import hashlib
+import json
 import re
 import sys
 import urllib.request
@@ -16,13 +17,76 @@ VOICE_FILE = DATA_DIR / "voice.npy"
 MODEL_FILE = DATA_DIR / "speaker.onnx"
 MODEL_URL = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/"
              "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx")
-_LEADS = {"hey", "hay", "hei", "hi", "ay", "ey", "eh"}  # the ways Whisper writes "hey", also when its start is clipped
+_LEADS = {"hey", "hay", "hei", "hi", "ay", "ey", "eh", "he's", "hes"}  # Whisper's ways of writing "hey", clipped or not
 _extractor = None
+
+
+SPELLINGS_FILE = DATA_DIR / "wake_spellings.json"
+MAX_SPELLINGS = 6
+_COMMON = {"hello", "hi", "hey", "ok", "okay", "yes", "no", "yeah", "you", "the", "a", "an", "and", "so", "well", "oh",
+           "uh", "um", "now", "then", "stop", "thanks", "thank", "please", "what", "why", "how", "i", "it", "is", "this"}
+_spellings: list[list[str]] | None = None
+
+
+def _words_of(text: str) -> list[str]:
+    return [w.lower() for w in re.findall(r"[\w']+", text)]
+
+
+def spellings() -> list[list[str]]:
+    """The ways the speech model wrote YOUR "Hey Vexo" (learned from you, see learn_spelling), each as a list of words."""
+    global _spellings
+    if _spellings is None:
+        try:
+            saved = json.loads(SPELLINGS_FILE.read_text())
+            _spellings = [s.split() for s in saved if isinstance(s, str) and s.split()][:MAX_SPELLINGS]
+        except (OSError, ValueError, TypeError):
+            _spellings = []
+    return _spellings
+
+
+def learn_spelling(heard: str) -> bool:
+    """Remember that the speech model writes your "Hey Vexo" as `heard` (say 'so snack'), so that wakes next time.
+    Only short, uncommon phrases are kept, at most six, and your voice is still checked on every wake.
+    False if it was refused or already known."""
+    words = _words_of(heard)
+    if (not words or len(words) > 3 or all(w in _COMMON for w in words) or strip_wake(heard) is not None
+            or words in spellings() or len(spellings()) >= MAX_SPELLINGS):
+        return False
+    new = [*spellings(), words]
+    private_dir(DATA_DIR)
+    SPELLINGS_FILE.write_text(json.dumps([" ".join(w) for w in new]))
+    SPELLINGS_FILE.chmod(0o600)
+    spellings().append(words)
+    return True
+
+
+def _learned(text: str) -> str | None:
+    found = list(re.finditer(r"[\w']+", text))
+    low = [m[0].lower() for m in found]
+    for spelling in spellings():
+        if low[:len(spelling)] == spelling:
+            return text[found[len(spelling) - 1].end():].lstrip(" ,.!?:;-")
+    return None
+
+
+def _name_like(word: str) -> bool:
+    return SequenceMatcher(None, word, settings["wake"].lower().split()[-1]).ratio() > 0.65
+
+
+def is_name_only(text: str) -> bool:
+    """Only the wake phrase, maybe said twice ("Vexo, Vexo"): someone calling it, not a command."""
+    words = _words_of(text)
+    return bool(words) and any(_name_like(w) for w in words) and all(w in _LEADS or _name_like(w) for w in words)
 
 
 def strip_wake(text: str) -> str | None:
     """The command after the wake phrase ("" if none), or None if not addressed. Both words are needed ("Hey Vexo"):
-    the name alone, or "okay Vexo", is what people say when they talk about it."""
+    the name alone, or "okay Vexo", is what people say when they talk about it. A spelling you taught it counts too."""
+    standard = _standard(text)
+    return standard if standard is not None else _learned(text)
+
+
+def _standard(text: str) -> str | None:
     *lead, name = settings["wake"].lower().split()
     words = list(re.finditer(r"[\w']+", text))
     if not words:
@@ -127,7 +191,7 @@ def is_owner(pcm: np.ndarray, follow_up: bool = False, heard: str = "") -> bool:
 
 
 ENROLL_NORMAL = [
-    "Hey Vexo, close this.", "Hey Vexo, open the browser.", "Hey Vexo, scroll down.",
+    "Hey Vexo.", "Hey Vexo.", "Hey Vexo, close this.", "Hey Vexo, open the browser.", "Hey Vexo, scroll down.",
     "Hey Vexo, workspace three.", "Hey Vexo, what is on my screen?",
     "Hey Vexo, reply that I will be there soon.",
     "Scroll down.", "Go back.", "Open a new tab.", "Close this tab.",  # no wake phrase, short
@@ -154,12 +218,20 @@ def from_the_microphone():
     return record
 
 
-def enroll(record=None, say=print) -> None:
-    """Saves your voice print: the mean of your voice in normal speech, short answers and quiet speech."""
+def enroll(record=None, say=print, transcribe=None) -> None:
+    """Saves your voice print: the mean of your voice in normal speech, short answers and quiet speech.
+
+    With a microphone it also listens to how the speech model writes your "Hey Vexo", and teaches the wake phrase any
+    spelling that came up more than once (see learn_spelling)."""
     embed(np.zeros(16000, np.int16))  # load the model before recording starts
-    record = record or from_the_microphone()
+    if record is None:
+        from vexo import speech
+
+        speech.load()
+        transcribe = transcribe or speech.transcribe
+        record = from_the_microphone()
     prompts = [(s, "") for s in ENROLL_NORMAL] + [(s, "quietly") for s in ENROLL_QUIET]
-    prints = []
+    prints, heard = [], []
     for n, (sentence, how) in enumerate(prompts, 1):
         if how and not any(h for _, h in prompts[:n - 1]):
             say("Now the same kind of thing quietly, as you would late at night or from further away.")
@@ -168,7 +240,12 @@ def enroll(record=None, say=print) -> None:
         if pcm is None:
             sys.exit("Heard nothing. Check the microphone and run 'vexo enroll' again.")
         prints.append(_unit(embed(pcm)))
+        if transcribe and sentence == "Hey Vexo.":
+            heard.append(transcribe(pcm))
     private_dir(VOICE_FILE.parent)
     np.save(VOICE_FILE, np.mean(prints, axis=0))
     VOICE_FILE.chmod(0o600)
+    for text in {h for h in heard if sum(1 for x in heard if x == h) >= 2}:  # said the same wrong way twice: it is you
+        if learn_spelling(text):
+            say(f'The speech model writes your "Hey Vexo" as {" ".join(_words_of(text))!r}: it counts as a wake from now on.')
     say("Voice saved. No audio was kept.")

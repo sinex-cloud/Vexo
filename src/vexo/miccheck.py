@@ -77,3 +77,13 @@ def run(record, transcribe, rounds: int = ROUNDS, say=print) -> list[Attempt]:
     for line in advice(attempts):
         say(line)
     return attempts
+
+
+def misheard(attempts: list[Attempt]) -> list[str]:
+    """What the speech model wrote, when you said "Hey Vexo" and it was not taken as that: short phrases, each once."""
+    seen = []
+    for a in attempts:
+        text = a.heard.strip()
+        if not a.named and text and len(text.split()) <= 3 and text not in seen:
+            seen.append(text)
+    return seen

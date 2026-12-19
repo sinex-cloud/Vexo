@@ -149,7 +149,13 @@ def cmd_mic_check() -> None:
 
     speech.load()
     wake.embed(np.zeros(16000, np.int16))  # load the voice model before the first prompt
-    miccheck.run(wake.from_the_microphone(), speech.transcribe)
+    attempts = miccheck.run(wake.from_the_microphone(), speech.transcribe)
+    if not sys.stdin.isatty():
+        return
+    for text in miccheck.misheard(attempts):
+        question = f'The speech model wrote {text!r} when you said "Hey Vexo". Count that as a wake? [y/N] '
+        if input(question).strip().lower() == "y":
+            print("Remembered." if wake.learn_spelling(text) else "Not kept: too common, already known, or the list is full.")
 
 
 def _version() -> str:

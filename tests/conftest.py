@@ -39,3 +39,13 @@ def fixed_apps(monkeypatch):
     from vexo import desktop
 
     monkeypatch.setattr(desktop, "knows_app", lambda name: name.lower() in {"terminal", "files", "browser", "spotify", "firefox"})
+
+
+@pytest.fixture(autouse=True)
+def no_learned_spellings(tmp_path, monkeypatch):
+    """Whatever spellings the developer taught their own wake phrase, tests start with none, in a private file."""
+    from vexo import wake
+
+    monkeypatch.setattr(wake, "SPELLINGS_FILE", tmp_path / "data" / "wake_spellings.json")
+    monkeypatch.setattr(wake, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(wake, "_spellings", None)

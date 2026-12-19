@@ -350,3 +350,12 @@ def test_a_broken_screen_never_breaks_a_command():
     rig.daemon.tell = broken
     rig.hear("Hey Vexo, workspace 2")
     assert rig.ran == ["workspace"]
+
+
+@pytest.mark.parametrize("text", ["Vexo, Vexo", "Vexo!", "Hey Vexo Vexo"])
+def test_calling_its_name_while_awake_is_not_sent_to_the_ai(text):
+    """Real use: "Vexo, Vexo" while awake took a 1 s AI call to be answered "Yes? What can I do for you?"."""
+    r = DaemonRig()
+    r.hear("Hey Vexo")
+    r.hear(text)
+    assert r.agent.log == [] and r.daemon.mode() == "listening"

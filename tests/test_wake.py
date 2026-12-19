@@ -226,3 +226,93 @@ def test_enrollment_stops_when_nothing_is_heard(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="Heard nothing"):
         wake.enroll(record=lambda sentence: None, say=lambda *_: None)
     assert not wake.VOICE_FILE.exists()
+
+
+# --- the spellings of your own "Hey Vexo" -------------------------------------------------------
+
+@pytest.mark.parametrize("text", ["He's Vexo, open the browser", "Hes Vexo open the browser"])
+def test_hes_counts_as_hey(text):
+    assert strip_wake(text) == "open the browser"
+
+
+def test_a_spelling_that_was_not_taught_does_not_wake():
+    assert strip_wake("so snack open the browser") is None
+
+
+def test_a_taught_spelling_wakes_and_leaves_the_command():
+    assert wake.learn_spelling("so snack")
+    assert strip_wake("So snack, open the browser.") == "open the browser."
+    assert strip_wake("so snack") == ""
+
+
+def test_a_taught_spelling_survives_a_restart(monkeypatch):
+    wake.learn_spelling("so snack")
+    monkeypatch.setattr(wake, "_spellings", None)  # a new process reads the file again
+    assert strip_wake("so snack workspace two") == "workspace two"
+
+
+def test_the_spellings_file_is_private():
+    wake.learn_spelling("so snack")
+    assert wake.SPELLINGS_FILE.stat().st_mode & 0o777 == 0o600
+
+
+@pytest.mark.parametrize("heard", ["", "okay", "yes", "thank you", "one two three four", "stop", "What?"])
+def test_ordinary_speech_is_never_taught(heard):
+    assert not wake.learn_spelling(heard)
+    assert strip_wake("hello there") is None
+
+
+def test_a_spelling_is_taught_once_and_the_list_is_capped():
+    assert wake.learn_spelling("so snack")
+    assert not wake.learn_spelling("so snack")
+    for word in ("alpha beta", "gamma delta", "epsilon zeta", "eta theta", "iota kappa"):
+        wake.learn_spelling(word)
+    assert not wake.learn_spelling("lambda mu")
+    assert len(wake.spellings()) == wake.MAX_SPELLINGS
+
+
+def test_a_spelling_that_already_wakes_is_not_stored():
+    assert not wake.learn_spelling("Hey Vexo")
+
+
+def test_a_broken_spellings_file_means_no_spellings(monkeypatch):
+    wake.SPELLINGS_FILE.parent.mkdir(parents=True)
+    wake.SPELLINGS_FILE.write_text("{not json")
+    monkeypatch.setattr(wake, "_spellings", None)
+    assert wake.spellings() == []
+    assert strip_wake("so snack hello") is None
+
+
+@pytest.mark.parametrize("text", ["Vexo, Vexo", "Vexo!", "hey Vexo Vexo", "Vexo vexo vexo"])
+def test_only_the_name_said_is_a_call_not_a_command(text):
+    assert wake.is_name_only(text)
+
+
+@pytest.mark.parametrize("text", ["Vexo open the browser", "open Vexo", "hello", "", "hey there"])
+def test_a_sentence_with_a_command_is_not_name_only(text):
+    assert not wake.is_name_only(text)
+
+
+def test_enrollment_teaches_the_spelling_it_heard_twice(tmp_path, monkeypatch):
+    """Real use: the speech model wrote one user's "Hey Vexo" as 'so snack', and nothing text-side could fix it."""
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    monkeypatch.setattr(wake, "embed", lambda pcm: np.array([1.0, 0.0]))
+    said = []
+    wake.enroll(record=lambda s: np.zeros(16000, np.int16), say=said.append, transcribe=lambda pcm: "So snack.")
+    assert strip_wake("so snack open the browser") == "open the browser"
+    assert any("so snack" in line for line in said)
+
+
+def test_enrollment_teaches_nothing_the_model_wrote_right(tmp_path, monkeypatch):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    monkeypatch.setattr(wake, "embed", lambda pcm: np.array([1.0, 0.0]))
+    wake.enroll(record=lambda s: np.zeros(16000, np.int16), say=lambda *_: None, transcribe=lambda pcm: "Hey Vexo.")
+    assert wake.spellings() == []
+
+
+def test_enrollment_does_not_teach_a_one_off_mishearing(tmp_path, monkeypatch):
+    monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "voice.npy")
+    monkeypatch.setattr(wake, "embed", lambda pcm: np.array([1.0, 0.0]))
+    texts = iter(f"mishearing {n}" for n in range(99))
+    wake.enroll(record=lambda s: np.zeros(16000, np.int16), say=lambda *_: None, transcribe=lambda pcm: next(texts))
+    assert wake.spellings() == []

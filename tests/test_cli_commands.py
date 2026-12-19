@@ -5,7 +5,7 @@ import os
 import numpy as np
 import pytest
 
-from vexo import audio, cli, fastlane, models, service, speech, wake, wizard
+from vexo import audio, cli, fastlane, miccheck, models, service, speech, wake, wizard
 
 
 def test_say_runs_a_fast_command_and_says_so(monkeypatch, capsys):
@@ -197,3 +197,32 @@ def test_say_runs_a_chain_in_order_and_stops_at_the_first_failure(monkeypatch, c
     cli.main(["say", "fullscreen", "and", "workspace", "2", "and", "reload"])
     assert ran == ["fullscreen", "workspace"]
     assert capsys.readouterr().out.splitlines() == ["done: fullscreen", "stopped: workspace 2 did not work"]
+
+
+def test_mic_check_offers_to_teach_a_misheard_wake_phrase(monkeypatch, capsys):
+    import sys
+
+    attempts = [miccheck.Attempt("so snack", False, 0.5, 0.35, -20, False)]
+    monkeypatch.setattr(speech, "load", lambda: None)
+    monkeypatch.setattr(wake, "embed", lambda pcm: None)
+    monkeypatch.setattr(wake, "from_the_microphone", lambda: None)
+    monkeypatch.setattr(miccheck, "run", lambda record, transcribe: attempts)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+    cli.cmd_mic_check()
+    assert "Remembered" in capsys.readouterr().out
+    assert wake.strip_wake("so snack open the browser") == "open the browser"
+
+
+def test_mic_check_teaches_nothing_without_a_yes(monkeypatch):
+    import sys
+
+    attempts = [miccheck.Attempt("so snack", False, 0.5, 0.35, -20, False)]
+    monkeypatch.setattr(speech, "load", lambda: None)
+    monkeypatch.setattr(wake, "embed", lambda pcm: None)
+    monkeypatch.setattr(wake, "from_the_microphone", lambda: None)
+    monkeypatch.setattr(miccheck, "run", lambda record, transcribe: attempts)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: "")
+    cli.cmd_mic_check()
+    assert wake.spellings() == []
