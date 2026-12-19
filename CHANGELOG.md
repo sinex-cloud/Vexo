@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Removed "Vexo learns" (saving a task and replaying it) before the first release. It did not work well enough to ship; the AI-free alternatives are the fast commands, chains and your own `commands.toml`. It may come back as a better design.
 - Local model advice: with Ollama use `qwen3-vl:4b-instruct`, not `qwen3-vl:4b`. On an 8 GB laptop GPU the instruct build answered three read-only screen questions in 0.1 to 2.4 s; the thinking build took 13 s and more. Clicking with it was not tried.
 - Faster: "open YouTube", "open GitHub", "open Gmail" and a few other well-known sites open in your default browser locally in about 0.1 s, with no AI. An app with the same name still wins. Only a fixed list of sites is known; anything else goes to the AI as before.
 - Faster: a sentence of two to four fast commands, such as "open the terminal and go to workspace 3", now runs step by step on your laptop in about 0.4 s. It used to go to the AI, about 5 s. If a step fails, the AI takes over from that step. Chains never include stop, closing, or a command that acts on a window you just opened.
@@ -35,14 +36,11 @@ All notable changes are listed here. Format: [Keep a Changelog](https://keepacha
 - Waking also works with "Okay Vexo", "OK Vexo", "Hello Vexo" and "Yo Vexo", and when Whisper hears the name as "alexo" (both found in real recordings).
 - `vexo enroll` now records short answers ("yes", "no", "stop") and quiet speech too. In a real test a print made only from normal speech missed 6 of 16 quiet "Hey Vexo"; with quiet samples added, the held-out quiet scores rose from a median of 0.42 to 0.57 (leave-one-out on that one session, so optimistic).
 - Waking also works when Whisper hears a quiet "Hey Vexo" as "and Vexo".
-- "Remember all of this as X" saves the fast commands and AI tasks of the last 15 minutes in order; "remember that" still saves only the last one. Natural phrasings ("can you remember this as a test routine") are understood; a real user's version of that sentence had gone to the AI, which said it had no tool for it.
-- Saved routines can switch to an app's window: the AI focuses windows by an address that changes every time, so Vexo saves the app instead (a real test was refused with "switching to a window by its address").
 - Models are downloaded only after you agree (`vexo setup`, `vexo download-models`); the service never downloads.
 - `vexo install-overlay`: one command to install the V overlay; the plugin now ships inside the package.
 - `vexo setup`: a guided first run (check, microphone, voice, AI choice, start at login).
 - `vexo wake`: a key that makes Vexo listen without the wake phrase.
 - Provider presets: `provider = "openrouter" | "gemini" | "ollama" | "openai"` with the usual address and key variable.
-- Vexo learns: "remember that as ..." saves what the AI did; saying it again replays it with no AI. `vexo routines`.
 - A lock in code on closing windows and close/delete shortcuts: only a yes to the AI's question unlocks one action, and only for the window that was focused when you said it.
 - AI model choice: `provider` setting, `providers/` package, OpenAI-compatible adapter (OpenAI, OpenRouter, Ollama, LM Studio, vLLM), `vexo doctor` checks it.
 - Production-readiness work: config validation, `vexo doctor`, friendly errors, install-service, both Hyprland syntaxes, tests regrouped by module.

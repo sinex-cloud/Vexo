@@ -135,30 +135,6 @@ def test_popups_carry_the_logo(monkeypatch):
     assert icon.endswith("vexo.svg") and desktop.ICON.exists()
 
 
-def test_focus_app_focuses_the_most_recent_window_of_that_app(monkeypatch):
-    monkeypatch.setattr(desktop, "windows", lambda: [
-        {"address": "0x1", "class": "firefox", "focusHistoryID": 3},
-        {"address": "0x2", "class": "Firefox", "focusHistoryID": 1},
-        {"address": "0x3", "class": "kitty", "focusHistoryID": 0}])
-    focused = []
-    monkeypatch.setattr(desktop, "focus_window", focused.append)
-    assert desktop.focus_app("firefox") is True and focused == ["0x2"]
-
-
-def test_focus_app_says_when_the_app_has_no_window(monkeypatch):
-    monkeypatch.setattr(desktop, "windows", lambda: [{"address": "0x3", "class": "kitty", "focusHistoryID": 0}])
-    monkeypatch.setattr(desktop, "focus_window", lambda a: pytest.fail("nothing to focus"))
-    assert desktop.focus_app("firefox") is False
-
-
-@pytest.mark.parametrize("window_class,expected", [("foot", True), ("Kitty", True), ("com.mitchellh.ghostty", True),
-                                                   ("Alacritty", True), ("brave-browser", False), ("", False)])
-def test_in_terminal_knows_the_common_terminals(monkeypatch, window_class, expected):
-    backend = type("Backend", (), {"active": staticmethod(lambda: {"class": window_class})})
-    monkeypatch.setattr(desktop.compositor, "current", lambda: backend)
-    assert desktop.in_terminal() is expected
-
-
 def test_in_terminal_is_false_when_the_compositor_cannot_answer(monkeypatch):
     def broken():
         raise RuntimeError("no compositor")

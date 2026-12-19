@@ -10,7 +10,6 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
       -> wake phrase + voice check            wake.py       "Hey Vexo", then your voice print
       -> Daemon decides what to do            daemon.py     wake / sleep / ask / stop / steer
            |-- fast command, no model         fastlane.py   about 0.2 s, runs through desktop.py
-           |-- a saved routine, no model      learn/         replays the steps the model took once
            '-- everything else -> the model   providers/     Claude CLI or any OpenAI-compatible API, both call tools.py
       -> what you see                         status.py     state file read by the overlay plugin
 
@@ -28,7 +27,6 @@ Vexo listens to your microphone, decides if a sentence is for it, and either run
 | `audio.py` | Microphone frames, speech detection, recording to disk with `--record`, microphone level check. |
 | `fastlane.py` | Matches short commands ("scroll down", "workspace three", "open firefox") and runs them without a model. |
 | `providers/` | The AI models. `base.py` is the shared prompt and the `Provider` interface; `claude_cli.py` keeps one Claude Code process running (your Claude plan); `openai_compat.py` talks to any OpenAI-compatible API and runs the tools itself; `__init__.create()` picks one from the `provider` setting. |
-| `learn/` | Vexo learns: `store.py` keeps routines on disk and decides which steps may be saved; `replay.py` runs them on the desktop with no AI. The Daemon saves "remember that as ..." and tries a routine before asking the AI. |
 | `safety.py` | The lock on irreversible actions: the Daemon records your yes, the tools take it back out once to allow one close or delete. |
 | `tools.py` | The MCP tools the model may call: screenshot, click, type, keys, windows, open app. |
 | `desktop.py` | Every call that looks at or controls the desktop (`ydotool`, `wtype`, `grim`, `wpctl`). Window and workspace calls go to the compositor backend. |

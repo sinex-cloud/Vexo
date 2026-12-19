@@ -40,7 +40,6 @@ class Claude:
         self.on_step = None  # on_step("Clicking"): what Claude is doing right now
         self.look = None  # look() -> (jpeg bytes, windows as text): sent with each request, so no turn is spent looking
         self.last: dict = {}  # how the last request went: seconds, model turns, token usage
-        self.steps: list[dict] = []  # the tool calls of the last request, for Vexo to learn from
         self.turns = 0
         self._lines: queue.Queue = queue.Queue()
 
@@ -102,7 +101,6 @@ class Claude:
         proc, lines = self.proc, self._lines
         message = {"type": "user", "message": {"role": "user", "content": self._content(text)}}
         started = time.monotonic()
-        self.steps = []
         try:
             proc.stdin.write(json.dumps(message) + "\n")
             proc.stdin.flush()
@@ -113,7 +111,6 @@ class Claude:
                     for block in reply.get("message", {}).get("content", []):
                         if isinstance(block, dict) and block.get("type") == "tool_use":
                             name, args = block.get("name", ""), block.get("input") or {}
-                            self.steps.append({"tool": name.rsplit("__", 1)[-1], "args": args})
                             if self.on_step:
                                 self.on_step(step_text(name, args))
                 if reply.get("type") != "result":

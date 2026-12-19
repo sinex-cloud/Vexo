@@ -191,7 +191,6 @@ class _Stop(BaseException):
 def _wire(monkeypatch, tmp_path, heard):
     """Everything `_listen` touches replaced by fakes; `heard` are the sentences the microphone delivers."""
     from vexo import daemon, providers, wake
-    from vexo.learn import store
 
     seen = {"heard": [], "ready": [], "agent": None, "stops": 0}
 
@@ -232,7 +231,6 @@ def _wire(monkeypatch, tmp_path, heard):
     monkeypatch.setattr(audio, "frames", lambda: iter([]))
     monkeypatch.setattr(providers, "create", lambda: FakeAgent())
     monkeypatch.setattr(daemon, "Daemon", FakeDaemon)
-    monkeypatch.setattr(store, "ROUTINES_FILE", tmp_path / "routines.json")
     monkeypatch.setattr(wake, "VOICE_FILE", tmp_path / "no-voice")  # nobody enrolled: a warning, no model load
     monkeypatch.setattr(wake, "is_owner", lambda pcm, follow_up, text: True)
     monkeypatch.setattr(runner, "announce", seen["ready"].append)
@@ -248,7 +246,6 @@ def test_the_loop_says_ready_then_hands_each_sentence_to_the_daemon(monkeypatch,
         runner._listen(record=False)
     assert seen["warmed"] and seen["ready"] == ["Ready"]
     assert seen["heard"] == [("Hey Vexo, open the browser", True)]
-    assert callable(seen["kwargs"]["replay"]) and seen["kwargs"]["routines"] is not None
 
 
 def test_a_lost_microphone_is_reopened_and_the_loop_goes_on(monkeypatch, tmp_path):

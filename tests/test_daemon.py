@@ -238,7 +238,6 @@ def test_a_sentence_of_fast_commands_runs_without_the_ai():
     r = DaemonRig()
     r.hear("Hey Vexo, open the terminal and go to workspace 3")
     assert r.ran == ["open", "workspace"] and r.agent.log == []
-    assert r.daemon.history and [s["tool"] for s in r.daemon.history[-1][2]] == ["open_app", "focus_workspace"]
 
 
 def test_a_compound_hands_the_rest_to_the_ai_when_a_step_fails():

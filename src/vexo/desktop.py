@@ -260,15 +260,6 @@ def open_app(name: str) -> bool:
     return True
 
 
-def focus_app(window_class: str) -> bool:
-    """Focus the most recently used window of this app class (as Hyprland names it). False if it has none."""
-    mine = [w for w in windows() if w.get("class", "").lower() == window_class.lower()]
-    if not mine:
-        return False
-    focus_window(min(mine, key=lambda w: w.get("focusHistoryID", 99))["address"])
-    return True
-
-
 def switch_to_app(name: str) -> bool:
     """Focus the app's most recently used window. False if the app is unknown or has no window (it is not launched)."""
     app = _find_app(name)

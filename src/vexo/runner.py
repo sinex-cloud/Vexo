@@ -128,8 +128,6 @@ def _listen(record: bool) -> None:
 
     from vexo import audio, providers, speech, status, wake
     from vexo.daemon import Daemon
-    from vexo.learn import replay
-    from vexo.learn.store import Routines
     from vexo.log import log
 
     speech.load()
@@ -138,8 +136,7 @@ def _listen(record: bool) -> None:
     agent.on_step = lambda text: status._safely(status.step, text)
     if settings["attach_screen"]:
         agent.look = desktop.look
-    daemon = Daemon(agent, notify=announce, verbose=record or debug_on(), publish=status.publish,
-                    routines=Routines(), replay=replay.run)
+    daemon = Daemon(agent, notify=announce, verbose=record or debug_on(), publish=status.publish)
     signal.signal(signal.SIGUSR1, lambda *_: daemon.stop_now())  # the stop shortcut
     signal.signal(signal.SIGUSR2, lambda *_: daemon.wake_now())  # the wake shortcut
     agent.warm_up(announce)  # so the first request does not wait for it

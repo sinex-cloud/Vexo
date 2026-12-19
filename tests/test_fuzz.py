@@ -7,10 +7,9 @@ import time
 import pytest
 
 from vexo import commands, fastlane, safety, speech, wake
-from vexo.daemon import remember_request
 
 WORDS = ["open", "close", "the", "workspace", "three", "scroll", "type", "press", "control", "new", "tab", "search", "for",
-         "google", "volume", "up", "move", "this", "to", "vexo", "hey", "stop", "yes", "remember", "that", "as", "all", "of"]
+         "google", "volume", "up", "move", "this", "to", "vexo", "hey", "stop", "yes", "that", "as", "all", "of"]
 SYMBOLS = string.punctuation + " \t\né中\U0001f600\x00"
 
 
@@ -27,7 +26,7 @@ def sentences(count: int, seed: int):
 
 
 HANDLERS = [fastlane.match, wake.strip_wake, speech.clean, speech.unfinished, commands.normalize, safety.is_yes,
-            safety.risky_keys, remember_request, fastlane.reserved]
+            safety.risky_keys, fastlane.reserved]
 
 
 @pytest.mark.parametrize("handler", HANDLERS, ids=lambda h: h.__name__)
@@ -39,7 +38,7 @@ def test_random_text_never_crashes_a_handler(handler):
 @pytest.mark.parametrize("handler", HANDLERS, ids=lambda h: h.__name__)
 @pytest.mark.parametrize("text", [
     "a " * 4000, "open " * 2000, "workspace " * 1500, "." * 8000, "," * 8000, " " * 8000,
-    "hey vexo " * 1500, "open the " + "very " * 2000 + "thing", "(" * 3000, "remember that as " * 800,
+    "hey vexo " * 1500, "open the " + "very " * 2000 + "thing", "(" * 3000,
 ])
 def test_long_hostile_text_does_not_hang_a_handler(handler, text):
     started = time.monotonic()
