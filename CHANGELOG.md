@@ -3,6 +3,7 @@
 All notable changes are listed here. Format: [Keep a Changelog](https://keepachangelog.com), versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
+- Fix: after the AI answered ("Opened Firefox.") the pill still said WORKING in amber. It now turns green and says **CLAUDE · DONE** (or the name of your AI) while its answer is on screen. A new request clears the old answer, so a stale DONE never shows while the next task runs.
 - The overlay now says who is doing the work. A command Vexo runs itself shows a teal **VEXO** pill with a few words ("Float window") for 1.6 s. While the AI works the pill says **CLAUDE · WORKING** (or OLLAMA, OPENROUTER, GEMINI, OPENAI, whichever you chose), and its reply carries the same name. You can see at a glance whether a call used the AI.
 - Fix: "next workspace" and "previous workspace" did nothing when only workspace 1 was in use, because the compositors' own "next" skips empty workspaces. They now go to the next number, empty or not, and 10 wraps to 1. Moving a window to the next or previous workspace does the same. Tried for real on Hyprland and on a headless Sway.
 - Every new window command was run for real on throwaway windows on Hyprland (float, tile, toggle, maximize, next and previous window, move to the next workspace): they all worked.

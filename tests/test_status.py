@@ -185,3 +185,14 @@ def test_a_line_said_by_vexo_itself_is_marked_and_cleared_with_the_rest(tmp_path
     status.clear()
     status.write("sleeping")
     assert json.loads(status.state_file().read_text())["text_by"] == ""
+
+
+def test_starting_new_work_clears_the_last_reply_so_it_cannot_read_as_done(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    status.write("sleeping")
+    status.say("Opened Files.", 10, "Claude")
+    status.write("working", 0, "Claude")
+    shown = json.loads(status.state_file().read_text())
+    assert shown["text"] == "" and shown["text_by"] == "" and shown["by"] == "Claude"
+    status.say("Closed it.", 10, "Claude")  # the reply of this task arrives while still working: it is kept
+    assert json.loads(status.state_file().read_text())["text"] == "Closed it."

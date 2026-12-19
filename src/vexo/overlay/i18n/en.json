@@ -3,5 +3,6 @@
   "listening": "Listening",
   "working": "Working",
   "asking": "Waiting for your answer",
-  "muted": "Not listening"
+  "muted": "Not listening",
+  "done": "Done"
 }

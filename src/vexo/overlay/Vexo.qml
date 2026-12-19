@@ -30,6 +30,9 @@ Item {
   readonly property bool awake: mode === "listening" || mode === "asking"
   readonly property bool textShown: text !== "" && now < textUntil
   readonly property bool local: textShown && textBy === "Vexo" && mode === "sleeping"  // Vexo ran a command itself: teal, not the AI's amber
+  // The AI has answered and its reply is on screen: green "CLAUDE · DONE", not amber "WORKING" any more.
+  readonly property bool aiDone: textShown && textBy !== "" && textBy !== "Vexo" && mode !== "asking"
+  readonly property string face: aiDone ? "done" : mode  // what colours and words show; mode still drives the motion
   readonly property bool animating: mode !== "off" && (awake || mode === "working" || mode === "starting" || textShown)
   // Asleep it vanishes; waking, a reply or an error brings it back.
   readonly property bool wanted: mode !== "off" && (mode !== "sleeping" || textShown)
@@ -49,6 +52,7 @@ Item {
     "listening": ["#35e0d0", "#8a6bff", "#ff6f91"],
     "asking": ["#ff9a62", "#ff6f91", "#c85bff"],
     "working": ["#ffd166", "#ffb347", "#ff7a45"],
+    "done": ["#a6e84f", "#6fe08a", "#43d675"],
     "starting": ["#8a6bff", "#8a6bff", "#8a6bff"],
     "sleeping": ["#35e0d0", "#8a6bff", "#ff6f91"],
     "muted": ["#8b8b98", "#8b8b98", "#8b8b98"]
@@ -245,7 +249,7 @@ Item {
     Rectangle {
       id: pill
       readonly property bool wordy: header.text !== "" || body.text !== ""
-      readonly property color tint: root.local ? "#35e0d0" : root.colorOf(3, root.mode)
+      readonly property color tint: root.local ? "#35e0d0" : root.colorOf(3, root.face)
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.top: parent.top
       anchors.topMargin: Style.space(8)
@@ -254,7 +258,7 @@ Item {
       radius: Math.min(height / 2, Style.space(20))
       color: Util.alpha(Commons.Color.background, 0.92)
       border.width: 1
-      border.color: Util.alpha(tint, root.mode === "sleeping" && !root.local ? 0.25 : 0.7)
+      border.color: Util.alpha(tint, root.mode === "sleeping" && !root.local && !root.aiDone ? 0.25 : 0.7)
       opacity: root.wanted ? 1 : 0
 
       Behavior on width { NumberAnimation { duration: Style.duration(180); easing.type: Easing.OutCubic } }
@@ -281,7 +285,7 @@ Item {
             radius: width / 2
             x: index * root.barStep
             y: vee.height / 2 + (1.5 - Math.abs(index - 3) + 1.5) * root.vDepth - height / 2
-            color: root.colorOf(index, root.mode)
+            color: root.colorOf(index, root.face)
             Behavior on height { NumberAnimation { duration: Style.duration(70) } }
             Behavior on color { ColorAnimation { duration: Style.duration(200) } }
           }
@@ -300,8 +304,10 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           visible: text !== ""
-          // Who is doing it: "CLAUDE · WORKING" while the AI works, "VEXO" for a command Vexo ran itself.
-          text: root.mode === "working" && root.by !== "" ? root.by + " · " + strings.t("working")
+          // Who is doing it: "CLAUDE · WORKING" while the AI works, "CLAUDE · DONE" once it has answered, "VEXO" for a
+          // command Vexo ran itself.
+          text: root.aiDone ? root.textBy + " · " + strings.t("done")
+              : root.mode === "working" && root.by !== "" ? root.by + " · " + strings.t("working")
               : (root.textShown && root.textBy !== "" && root.mode !== "asking") ? root.textBy
               : ["starting", "listening", "working", "asking", "muted"].indexOf(root.mode) >= 0 ? strings.t(root.mode) : ""
           color: pill.tint
@@ -316,7 +322,7 @@ Item {
           textFormat: Text.PlainText
           width: parent.width
           visible: text !== ""
-          text: root.mode === "working" && root.step !== "" ? root.step : (root.textShown ? root.text : "")
+          text: root.mode === "working" && root.step !== "" && !root.aiDone ? root.step : (root.textShown ? root.text : "")
           color: Commons.Color.popups.text
           font.family: Style.font.family
           font.pixelSize: Style.font.body

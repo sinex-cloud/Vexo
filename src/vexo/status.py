@@ -63,6 +63,8 @@ def write(mode: str, left: float = 0, by: str = "") -> None:
         if mode != "working":
             _state["step"] = ""
         _state["by"] = by if mode == "working" else ""
+        if mode == "working":  # new work: the last reply is old news, and must not read as this task's "Done"
+            _state.update(text="", text_until=0.0, text_by="")
         _flush()
 
 

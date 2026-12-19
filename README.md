@@ -72,11 +72,11 @@ The teal boxes run on your laptop. The violet ones are the only part that may ta
 
 A small overlay under the bar, made of seven sound bars in the shape of a V. It is hidden while Vexo sleeps, appears when you wake it and shows what Vexo is doing:
 
-<p align="center"><img src="docs/assets/overlay-live.png" alt="Real screenshots of the overlay on Omarchy: asleep (nothing shown), listening, a command Vexo ran itself (teal VEXO), the AI working (amber CLAUDE, WORKING), asking, a reply, and the cursor that shows where the AI is about to click" width="80%"></p>
+<p align="center"><img src="docs/assets/overlay-live.png" alt="Real screenshots of the overlay on Omarchy: asleep (nothing shown), listening, a command Vexo ran itself (teal VEXO), the AI working (amber CLAUDE, WORKING), the AI done (green CLAUDE, DONE), asking, and the cursor that shows where the AI is about to click" width="80%"></p>
 
 <sub>Real screenshots of the overlay on an Omarchy desktop, not mock-ups.</sub>
 
-The pill always says who is doing it: a teal **VEXO** for a command Vexo ran itself on your laptop ("Float window", for about a second and a half), and an amber **CLAUDE · WORKING** (or the name of the AI you chose) while the AI works. So you can tell an instant command from an AI call, and the AI call is the one that costs tokens.
+The pill always says who is doing it: a teal **VEXO** for a command Vexo ran itself on your laptop ("Float window", for about a second and a half), an amber **CLAUDE · WORKING** (or the name of the AI you chose) while the AI works, and a green **CLAUDE · DONE** with its answer when it has finished. So you can tell an instant command from an AI call, and the AI call is the one that costs tokens.
 
 While the AI works, the V names the current action ("Clicking", "Opening firefox"). Replies and errors appear there too, so
 there are no popups. It ignores clicks and hides when Vexo is not running. It needs Omarchy; without it replies show as desktop popups.
